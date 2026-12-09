@@ -1,0 +1,1702 @@
+<!DOCTYPE html>
+<!--
+EXPLAINER DESIGN RULES (read before changing or creating any explainer)
+Files: one HTML per topic in 05_Career/Knowledge/Tech/Explainers/. New topic = copy _template.html.
+  The ENGINE section is identical in every file: fix it in _template.html first, then copy it out.
+Layout: top bar = title + stack toggles (inactive stacks greyed, "Coming later"). Wide (>=1100px):
+  diagram left, sticky side column right (steps, coaching, actions). Narrower: stacked.
+Levels: a level = one diagram + N steps. Left/right arrows step (key repeat ignored). Up arrow at the
+  top of the page, or Esc, goes up a level. Breadcrumb shows the path.
+Four interactions, never mixed:
+  Look inside  = blue solid pill, navigates inside a component (key i).
+  Code         = violet dotted pill, popover anchored to its box; follows the current step (key c).
+  On the wire  = amber double-outline pill, navigates to a layers level (key w).
+  Info note    = neutral (i) circle inline in the text, backs up a claim; not a box action.
+Colours are reserved: amber means On the wire only; red means a failure case only, and a failure
+  step must show cause and effect (the culprit red and labelled, everything stalled greyed and labelled).
+Words: diagram labels are technical terms only. The coaching text carries ONE running analogy per
+  topic (web app: a restaurant with one waiter, extended into delivery below the socket). Second
+  person, coaching tone, headline <= 8 words, 2-3 sentences. Comparisons and generalisations get an
+  info note.
+Code: simplified pseudocode with real method and API names, labelled "simplified, best-effort".
+Say it aloud: every page has a collapsed "Say it aloud" section at the bottom. Per level, two cards
+  (A and B, different aspects), shown one at a time. Each card: title, frame (from Ron's daily speak
+  drill: Answer first; What / So what / Now what; Why / How / What; 5 Whys; 2x2; architecture
+  sequence), a Feel it line, the question, and 3 points of three chunks hidden behind "Show chunks".
+  Technical terms only, no analogy. Never print full sentences.
+Accuracy: check facts against primary docs; mark sample values once ("Example values").
+Stacks: TOPIC.stacks lists them; each level belongs to one stack (LEVELS[id].stack); a live pill opens that stack's root level. One stack = one complete walkthrough; levels are never shared across stacks.
+Build: Aurora writes the spec and the copy; a Sonnet subagent builds; verify with Playwright at
+  1280 and 380 (no errors, no sideways scroll), look at the screenshots, fix once. No git commits.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How web apps work</title>
+<meta name="claude:search" content="An interactive explainer of how a web app works, built around a Node.js server: step through one GET /hello request with the arrow keys, open deeper diagrams (Node HTTP, the event loop), follow the reply as bytes down through the network layers, and test yourself with a collapsed Say it aloud section at the bottom.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6fa,#0a1119);--panel:light-dark(#fff,#101923);--fg:light-dark(#202d3b,#eaf2f7);
+--sub:light-dark(#566779,#aab9c7);--border:light-dark(#cdd7e0,#3a4958);--dot:light-dark(#dde5ed,#24313f);
+--accent:light-dark(#2f63c4,#b2f0d1);--accent-ink:light-dark(#fff,#123026);--muted:light-dark(#edf1f5,#273341);--look:var(--accent);--code:light-dark(#6b46c1,#c4b5fd);--wire:light-dark(#b45309,#fbbf24);--warn:light-dark(#c0362c,#f87171);--wire-ink:light-dark(#fff,#2b1a00)}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:hidden}
+button{font:inherit;color:inherit;border:1px solid var(--border);background:var(--panel);border-radius:8px;padding:8px 16px;min-height:44px;cursor:pointer}
+button:hover:not(:disabled):not([aria-disabled="true"]){border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+header{border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
+h1{font-size:22px;margin:0;letter-spacing:-.3px;line-height:1.2}
+.right{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pills button{border-radius:999px;font-weight:600;padding:6px 16px}
+.pills button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.pills button[aria-disabled="true"]{opacity:.45;cursor:not-allowed;border-style:dashed}
+#theme{font-size:14px;color:var(--sub)}
+main{min-width:0}
+#crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin-bottom:12px;font-size:14px;color:var(--sub)}
+#crumbs>*{white-space:nowrap}
+#crumbs button{border:0;background:transparent;padding:4px 8px;color:var(--sub)}
+#crumbs [aria-current]{color:var(--accent);font-weight:700}
+.stage{border:1px solid var(--border);border-radius:12px;background:var(--panel);overflow:visible;position:relative}
+.stage-head{padding:18px 22px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.stage-head h2{margin:0;font-size:21px;line-height:1.25}
+#diagram{margin-top:10px;padding:8px 12px 4px;background-image:radial-gradient(var(--dot) .8px,transparent .8px);background-size:20px 20px}
+svg.scene{display:block;width:100%;max-width:760px;margin:auto}
+svg text{fill:var(--fg);font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+svg .sm{font-size:12px;fill:var(--sub)}
+svg .lbl{font-size:12px;fill:var(--sub)}
+.frame{fill:var(--panel);stroke:var(--border);stroke-width:1}
+.grp{fill:none;stroke:var(--border);stroke-width:1;stroke-dasharray:2 4}
+.on{fill:color-mix(in srgb,var(--accent) 16%,var(--panel));stroke:var(--accent);stroke-width:2}
+.wire{stroke:var(--sub);fill:none;stroke-width:1.2;opacity:.7}
+.flow{stroke:var(--accent);fill:none;stroke-width:2.2}
+.nav{display:flex;gap:10px;align-items:center;padding:12px 22px 4px;flex-wrap:wrap}
+.cnt{font-variant-numeric:tabular-nums;color:var(--sub);font-size:15px}
+.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.coach{padding:10px 22px 14px;margin-top:8px;border-top:1px solid var(--border)}
+.coach h3{font-size:20px;line-height:1.3;margin:14px 0 6px;max-width:65ch}
+.coach p{font-size:17.5px;line-height:1.7;margin:0;max-width:65ch}
+.hint{font-size:13px;color:var(--sub);padding:0 22px 16px}
+#toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;max-width:90%;box-shadow:0 4px 18px #0006;z-index:30}
+#toast[hidden]{display:none}
+.deeper{margin-top:8px;padding:0 22px 10px}
+.deeper h2{font-size:17px;margin:0 0 10px}
+#cards{display:flex;flex-wrap:wrap;gap:10px}
+#cards button{text-align:left;flex:1 1 220px;max-width:400px;padding:12px 16px}
+#cards small{display:block;font-size:13px;color:var(--sub)}
+#cards .soon{opacity:.75;border-style:dashed}
+footer{max-width:1300px;margin:0 auto;padding:16px 24px 28px;font-size:13px;color:var(--sub);border-top:1px solid var(--border)}
+#code{container:codep/inline-size;position:absolute;z-index:5;max-width:940px;--px:40px;background:var(--panel);border:2px dotted var(--code);border-radius:12px;padding:14px 16px 12px;box-shadow:0 10px 30px #0004,0 2px 8px #0002}
+#code[hidden]{display:none}
+#code .ptr{position:absolute;top:-9px;left:calc(var(--px) - 7px);width:14px;height:14px;background:var(--panel);border-left:2px dotted var(--code);border-top:2px dotted var(--code);transform:rotate(45deg)}
+#code .x{position:absolute;top:2px;right:2px;width:44px;height:44px;min-height:0;padding:0;font-size:26px;line-height:1;border:0;background:transparent;color:var(--sub)}
+#code h4{margin:0 0 10px;padding-right:40px;font-size:16px;line-height:1.3}
+@media(max-width:599px){#code{position:fixed;left:8px!important;right:8px;bottom:8px;top:auto!important;width:auto!important;max-width:none;max-height:70vh;overflow:auto}#code .ptr{display:none}}
+.cp{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@container codep (min-width:860px){.cp{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}.cp>:first-child{overflow-x:auto}
+.cp h5{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--sub)}
+.mono{font:15px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
+.ln{white-space:pre;padding:1px 8px;border-left:3px solid transparent;border-radius:0 4px 4px 0}
+.ln.hl{border-left-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.ln.dim{opacity:.45}
+.cm,.cr{color:var(--sub)}
+.tv>div,.hr{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;padding:1px 6px;border-radius:4px}
+.tv>div.nw,.hr .p.nw{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.hv{font:13.5px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:12px}
+.hr{white-space:normal}
+.p{border-radius:3px;padding:0 2px}
+.p.cl{opacity:.45}
+.p.sg{opacity:1;background:var(--accent);color:var(--accent-ink)}
+.bc{margin-top:6px;font-size:13px;color:var(--sub)}
+.none{color:var(--sub);font-size:15px;line-height:1.5;margin:2px 0;max-width:none}
+.note{margin:12px 0 0;font-size:13px;line-height:1.4;color:var(--sub);max-width:none}
+
+/* three box actions: one tag style + one colour each */
+.pv{display:inline-block;font:600 12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:1px 10px;border-radius:999px;white-space:nowrap}
+.v-look{background:var(--look);color:var(--accent-ink);border:1.5px solid var(--look)}
+.v-code{border:1.5px dotted var(--code);color:var(--code)}
+.v-wire{border:3px double var(--wire);color:var(--wire);padding:0 8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:12px 22px 0;font-size:13px;color:var(--sub)}
+.legend .lg{display:inline-flex;align-items:center;gap:2px;flex-wrap:wrap}
+.legend .pv{font-size:10.5px;padding:0 8px;margin-right:2px}
+.legend .v-wire{padding:0 6px}
+.tg{cursor:pointer}
+.tg:focus{outline:none}
+.tg .hit{fill:transparent;stroke:none}
+.tg:focus-visible .hit{stroke:var(--fg);stroke-width:2}
+.tg text{font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;pointer-events:none}
+.t-look .pill{fill:var(--look);stroke:var(--look);stroke-width:1.5}
+.t-look text{fill:var(--accent-ink)}
+.t-code .pill{fill:none;stroke:var(--code);stroke-width:1.6;stroke-dasharray:.1 3.2;stroke-linecap:round}
+.t-code text{fill:var(--code)}
+.t-wire .pill,.t-wire .pill2{fill:none;stroke:var(--wire);stroke-width:1}
+.t-wire text{fill:var(--wire)}
+.t-code:hover .pill,.t-code[aria-expanded="true"] .pill{fill:color-mix(in srgb,var(--code) 16%,transparent)}
+.t-wire:hover .pill{fill:color-mix(in srgb,var(--wire) 16%,transparent)}
+.tg.soon{cursor:default;opacity:.6}
+.tg.soon .pill{fill:none;stroke:var(--sub);stroke-width:1;stroke-dasharray:3 3;stroke-linecap:butt}
+.tg.soon text{fill:var(--sub)}
+.bx[data-look],.bx[data-soon]{cursor:pointer}
+.bx[data-look]:hover>rect{stroke:var(--look);stroke-width:2;stroke-dasharray:6 4}
+.keys{margin-left:auto;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;justify-content:flex-end}
+.chip{font-size:12.5px;line-height:1.4;padding:2px 10px;border:1px solid var(--border);border-radius:999px;background:var(--muted);color:var(--sub);white-space:nowrap}
+.bar{display:flex;align-items:center;gap:0 6px;flex-wrap:wrap;padding:0 22px 8px;font-size:14px;color:var(--sub)}
+.bar[hidden]{display:none}
+.ab{border:0;background:transparent;padding:0 2px;border-radius:999px}
+.ab:hover:not(:disabled){border:0}
+.ab:hover .pv{filter:brightness(1.12)}
+.ab .pv{font-size:13px;padding:2px 12px}
+.ab .v-wire{padding:1px 10px}
+/* on the wire level */
+.stage-head h2.wl{text-decoration:underline;text-decoration-color:var(--wire);text-decoration-thickness:2px;text-underline-offset:6px}
+#crumbs button.wc,#crumbs .wc[aria-current]{color:var(--wire)}
+.chip .wi{color:var(--wire);font-weight:700;margin-right:2px}
+.coach .side{font-size:13px;color:var(--sub);margin:10px 0 0;font-weight:700}
+.coach .side[hidden]{display:none}
+.coach .side+h3{margin-top:4px}
+.wv{display:flex;gap:20px;align-items:flex-start;padding:6px 4px}
+.wpic{flex:1;min-width:0;container-type:inline-size}
+.wruler{flex:0 0 196px;min-width:0}
+.outer{margin:0 auto;width:100%}
+.band{display:flex;align-items:stretch;gap:6px;padding:6px;border:1.5px solid var(--border);border-radius:8px;background:var(--panel)}
+.band.new{border-color:var(--accent)}
+.band>.in{flex:1;min-width:0;display:flex}
+.band>.in>.band{flex:1;min-width:0}
+.hd,.tr{flex:0 0 auto;background:var(--muted);border-radius:5px;padding:6px 8px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.hd b,.tr b{display:block;font-size:12px}
+.hd span{display:block}
+.new>.hd,.new>.tr{background:var(--accent);color:var(--accent-ink)}
+.fade{opacity:.25}
+.band.tls{border-style:dashed}
+.band.tls.ghost{border-color:color-mix(in srgb,var(--fg) 35%,transparent)}
+.band.tls.ghost>.hd{opacity:.35}
+.pay{flex-direction:column;align-items:center;justify-content:center;min-height:64px}
+.pay .pl{padding:6px 8px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;overflow-wrap:anywhere}
+.pay .pl span{display:block;color:var(--sub)}
+.pay.new{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.pay.new .pl span{color:inherit}
+.wpic.road .outer>.band{border-style:dashed;border-color:var(--accent)}
+.cpy{font:600 12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--wire);margin:0 0 4px 2px}
+.rl{display:flex;flex-direction:column;gap:4px}
+.rr{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;min-height:36px;border:1px solid var(--border);background:var(--panel);opacity:.6}
+.rr .no{font-weight:700;width:18px;text-align:center;font-variant-numeric:tabular-nums}
+.rr .nm{flex:1;min-width:0;font-size:14px}
+.rr.l56{border-style:dashed}
+.rr.lit{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;opacity:1}
+.sk{display:flex;flex-direction:column;gap:2px;padding:4px 0;font-size:12px;color:var(--sub);text-align:center}
+.sk .ln{display:flex;align-items:center;gap:6px}
+.sk .ln i{flex:1;border-top:4px solid var(--fg);opacity:.85}
+.sk .ln b{color:var(--fg);font-size:12px;white-space:nowrap}
+.sk.hot .ln i{border-color:var(--accent);opacity:1}
+.sk.hot .ln b{color:var(--accent)}
+.rcap{display:none}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:4px 16px;flex-wrap:wrap;padding:10px 16px 0;font-size:15px}
+.tot b{font-variant-numeric:tabular-nums}
+.tot .ex{font-size:13px;color:var(--sub)}
+.wcode .ln.sec{color:var(--sub);font-size:13px;font-weight:600;padding-top:4px}
+.wcode .ln.sec:first-child{padding-top:0}
+
+.dsh{stroke:var(--sub);stroke-width:1.2;stroke-dasharray:4 4;fill:none;opacity:.85}
+.dot{fill:var(--accent);stroke:var(--panel);stroke-width:2}
+.dot.warn{fill:var(--warn);stroke:var(--panel);stroke-width:2}
+svg .stl{opacity:.35}svg.stall path,svg.stall .dsh{opacity:.3}svg text.stallL{fill:var(--warn);font-weight:700}rect.warn{fill:color-mix(in srgb,var(--warn) 18%,var(--panel));stroke:var(--warn);stroke-width:2.5}
+.ecode .mono{overflow-x:auto}
+.ecode .ln{width:max-content;min-width:100%}
+.nw{white-space:nowrap}
+button.info{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;position:relative;width:44px;height:44px;min-height:0;padding:0;margin:-12px -12px -12px -8px;border:0;background:transparent;border-radius:50%}
+button.info .ic{display:block;width:20px;height:20px;border:1px solid var(--sub);border-radius:50%;background:var(--panel);color:var(--sub);font:italic 14px/18px Georgia,'Times New Roman',serif;text-align:center;pointer-events:none}
+button.info:hover .ic{background:var(--muted);color:var(--fg)}
+button.info[aria-expanded="true"] .ic{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+button.info:focus-visible{outline:none}
+button.info:focus-visible .ic{outline:3px solid var(--accent);outline-offset:2px}
+#note{position:absolute;z-index:6;width:360px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 14px;box-shadow:0 4px 14px #0003;font-size:15px;line-height:1.5}
+#note[hidden]{display:none}
+#note:focus{outline:none}
+#note .ptr{position:absolute;top:-7px;left:calc(var(--px,24px) - 6px);width:12px;height:12px;background:var(--panel);border-left:1px solid var(--border);border-top:1px solid var(--border);transform:rotate(45deg)}
+#note .x{position:absolute;top:0;right:0;width:44px;height:44px;min-height:0;padding:0;font-size:26px;line-height:1;border:0;background:transparent;color:var(--sub)}
+#note h4{margin:0 0 6px;padding-right:34px;font-size:15px;line-height:1.4;font-weight:700}
+#note p{margin:0 0 8px;font-size:15px;line-height:1.5;max-width:none}
+#note p:last-child{margin-bottom:0}
+#note p.mute{color:var(--sub)}
+@container (max-width:620px){
+.band{flex-direction:column}
+.band>.in{display:block}
+.hd span,.hd b{display:inline-block;margin-right:10px}
+}
+@media(max-width:699px){
+.wv{flex-direction:column;align-items:stretch;gap:12px;padding:6px 0}
+.wruler{flex:none;width:100%}
+.rl{flex-direction:row;gap:3px}
+.rr{flex:1 1 0;min-width:0;justify-content:center;padding:4px 0;min-height:48px}
+.rr .nm{display:none}
+.rr .no{width:auto;font-size:17px}
+.sk{flex:0 0 7px;flex-direction:row;justify-content:center;padding:0}
+.sk>span,.sk .ln b,.sk .ln i+b+i{display:none}
+.sk .ln{height:100%}
+.sk .ln i{border-top:0;border-left:5px solid var(--fg);height:100%;flex:none}
+.rcap{display:flex;gap:7px;margin-top:6px;font-size:12px;line-height:1.35;color:var(--sub);text-align:center}
+.rcap span:first-child{flex:3}.rcap span:last-child{flex:4}
+.tot{padding:10px 4px 0}
+.wcode .mono{overflow-x:auto;font-size:13px}
+}
+@media(max-width:800px){.legend,.bar{padding-left:14px;padding-right:14px}}
+/* layout: single topic, no rail */
+.layout{max-width:1300px;margin:0 auto;padding:20px 24px}
+#lcol{min-width:0}
+.keys{order:3}
+#chip{order:1}#count{order:2}
+/* say it aloud */
+.aloud{margin-top:16px;border:1px solid var(--border);border-radius:12px;background:var(--panel)}
+.aloud h2{margin:0;font-size:16px;line-height:1.3}
+#abtn{display:flex;align-items:center;gap:10px;width:100%;height:52px;min-height:52px;padding:0 18px;border:0;border-radius:12px;background:transparent;text-align:left;font-weight:700}
+#abtn:hover:not(:disabled){border:0;background:var(--muted)}
+#abtn svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#abtn>span:nth-of-type(1){flex:none;white-space:nowrap}
+#abtn .am{font-weight:400;font-size:14px;line-height:1.2;color:var(--sub);min-width:0}
+#abtn .car{flex:none;margin:0 4px 3px auto;width:8px;height:8px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg)}
+#abtn[aria-expanded="true"] .car{transform:rotate(-135deg);margin-bottom:-3px}
+#abody{padding:4px 22px 20px;border-top:1px solid var(--border)}
+.acard[hidden]{display:none}
+.atop{display:flex;align-items:center;gap:12px;margin-top:16px}
+.apill{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14px}
+.atop h3{margin:0;font-size:18px;font-weight:700;line-height:1.3;flex:1;min-width:0}
+.aidx{flex:none;font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+.aframe{margin:10px 0 0;font-size:14px;color:var(--sub)}
+.afeel{margin:4px 0 0;font-size:15px}
+.aq{margin:16px 0 0;font-size:20px;font-weight:600;line-height:1.35}
+.ains{margin:6px 0 12px;font-size:14px;color:var(--sub)}
+.apts{list-style:none;margin:14px 0 0;padding:0;counter-reset:pt}
+.apts[hidden]{display:none}
+.apts li{counter-increment:pt;display:flex;align-items:baseline;gap:16px;padding:10px 0;border-top:1px solid var(--border);font-size:17px;line-height:1.7}
+.apts li::before{content:counter(pt);flex:none;width:34px;text-align:center;font-size:30px;font-weight:700;line-height:1;color:var(--sub);font-variant-numeric:tabular-nums}
+.apts li>span{min-width:0;overflow-wrap:anywhere}
+.apts .sep{color:var(--sub)}
+.afoot{display:flex;margin-top:16px}
+.afoot.r{justify-content:flex-end}
+.afoot.l{justify-content:flex-start}
+@media(max-width:800px){
+header{padding:12px 16px}
+.layout{padding:14px 12px}
+.stage-head{padding:14px 14px 0}
+.nav{padding:10px 14px 4px}
+.coach{padding:8px 14px 12px}
+.coach p{font-size:17px}
+.hint,.deeper{padding-left:14px;padding-right:14px}
+#abody{padding:4px 14px 16px}
+#abtn{padding:0 14px}
+.apts li{gap:10px}
+.apts li::before{width:26px;font-size:26px}
+.bar{padding-left:14px;padding-right:14px}
+#diagram{padding-inline:4px}
+}
+/* wide: diagram left, sticky side column right */
+@media(min-width:1100px){
+.stage{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);align-items:start}
+#lcol{padding-bottom:14px}
+#sidecol{position:sticky;top:16px;border-left:1px solid var(--border);padding:14px 22px;max-height:calc(100vh - 32px);overflow-y:auto}
+#sidecol>*{padding-left:0;padding-right:0}
+#sidecol .keys{order:0;flex:0 0 100%;margin:0 0 2px;justify-content:flex-start}
+#count{order:1}#chip{order:2}
+#sidecol .nav{padding-top:0}
+#sidecol .coach{border-top:0;margin-top:4px;padding-top:0}
+#sidecol .deeper{margin-top:4px}
+#sidecol .hint{padding-bottom:0}
+}
+@media(prefers-reduced-motion:no-preference){.fade,.hd,.tr{transition:opacity .3s}.coach{animation:fade .2s ease-out}@keyframes fade{from{opacity:.6}to{opacity:1}}}
+</style>
+</head>
+<body>
+<header>
+<h1 id="h1"></h1>
+<div class="right">
+<div class="pills" role="group" aria-label="Stack"></div>
+<button id="theme" type="button" aria-label="Switch theme">Theme: auto</button>
+</div>
+</header>
+<div class="layout">
+<main>
+<nav id="crumbs" aria-label="Path"></nav>
+<section class="stage">
+<div id="lcol">
+<div class="stage-head"><h2 id="title"></h2><button id="up" type="button">Up one level</button></div>
+<div id="legend" class="legend" aria-label="What the tags on the boxes mean"><span class="lg"><span class="pv v-look">&#8600; Look inside</span>: go a level deeper</span><span class="lg"><span class="pv v-code">&#8249;/&#8250; Code</span>: how it's written</span><span class="lg"><span class="pv v-wire">&#8779; On the wire</span>: follow the bytes down through the layers</span></div>
+<div id="diagram"></div>
+</div>
+<aside id="sidecol" aria-label="Explanation">
+<div class="nav">
+<span class="keys"><span id="count" class="cnt" aria-live="off"></span><span id="chip" class="chip"></span></span>
+<button id="prev" type="button">&#8592; Previous</button>
+<button id="next" type="button" class="primary">Next &#8594;</button>
+</div>
+<div class="coach" aria-live="polite"><p class="side" id="side" hidden></p><h3 id="head"></h3><p id="body"></p></div>
+<div id="bar" class="bar" hidden><span>At this step:</span><span id="barbtns"></span></div>
+<section class="deeper" id="deeper" hidden><h2>Where to next?</h2><div id="cards"></div></section>
+<div class="hint">← → to step · ↑ at the top of the page or Esc to go up a level · i, c, w open a tag on the highlighted box</div>
+</aside>
+<div id="code" role="dialog" aria-label="Code" hidden><span class="ptr" aria-hidden="true"></span><button class="x" id="cx" type="button" aria-label="Close code view">&times;</button><div id="cbody"></div></div>
+<div id="note" role="dialog" aria-labelledby="ntitle" tabindex="-1" hidden><span class="ptr" aria-hidden="true"></span><button class="x" id="nx" type="button" aria-label="Close note">&times;</button><h4 id="ntitle"></h4><div id="nbody"></div></div>
+<div id="toast" role="status" hidden></div>
+</section>
+<section id="aloud" class="aloud" aria-label="Say it aloud" hidden>
+<h2><button id="abtn" type="button" aria-expanded="false" aria-controls="abody"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>Say it aloud</span><span class="am">two to master on this page</span><span class="car" aria-hidden="true"></span></button></h2>
+<div id="abody" hidden></div>
+</section>
+</main>
+</div>
+<footer id="foot"></footer>
+<script>
+{
+/* ===================== CONTENT · topic: web-app =====================
+   Everything specific to this topic: TOPIC meta (id 'web-app', title, stacks list + which is active),
+   LEVELS (titles, parents, steps, flows, cards), NOTES (ⓘ), CODE listings, SAY (say-it-aloud cards),
+   and the per-level scene (diagram) functions, registered as SCENES[levelId] = (w, step) => ({o, h, alt, stall}).
+   ===================================================================== */
+const TOPIC={id:'web-app',title:'How web apps work',root:'node',stacks:[{id:'node',label:'Node.js',root:'node'},{id:'java',label:'Java',root:'java'},{id:'python',label:'Python',root:'py'},{id:'go',label:'Go'},{id:'dotnet',label:'.NET'},{id:'c',label:'C'}]};  /* stacks: {id,label,root}; root omitted = inactive */
+// Level fields: title, crumb, parent, boxes{boxId:{look:levelId, code:1, wire:levelId}}, steps, cards,
+// optional: overlay (Up returns to the level you came from), accent (amber, on-the-wire styling), side(step)=>label.
+const SCENES={};
+
+const LEVELS={
+node:{stack:'node',title:'Inside Node.js',crumb:'Inside Node.js',parent:null,boxes:{http:{look:'node-http'},socket:{look:'tcp-socket',wire:'wire'},loop:{look:'event-loop'},pool:{look:'worker-pool'},libuv:{look:'libuv'}},steps:[
+['browser','A diner places an order','Think of your server as a restaurant with exactly one waiter. A browser is a diner who has just walked in and asked for /hello. Nothing inside Node has happened yet.'],
+['socket','The host seats them, not the waiter','The operating system is the host at the door. It owns the entrance, so every diner meets it first. It gives this diner a table (that table is the socket), and the order slip, still in shorthand, sits on the table until someone picks it up.'],
+['loop','A buzzer wakes the waiter','Your one waiter isn’t walking past every table asking “ready yet?”. Each table has a buzzer wired to a panel, and the waiter rests until one goes off. That panel is libuv; the waiter’s rounds are the event loop. Table 3 just buzzed.'],
+['http','The order gets written up properly','The slip is shorthand: G, E, T, a space, a slash… Node HTTP is the waiter’s order pad. It turns the scribble into a clean ticket, req, where req.url reads “/hello”, and hands over an empty tray, res, for the answer. Click Node HTTP to watch it.'],
+['app','The waiter follows your recipe book','Your code is the house recipe book, and V8 is the waiter reading it. For /hello the book says: fetch greeting.txt from the pantry.'],
+['pool','The slow job goes to the kitchen','Fetching from the pantry takes ages compared with reading a recipe, so the waiter doesn’t go himself. He hands it to one of four cooks in the kitchen (the worker pool) and says await: “ping me when it’s ready.”'],
+['disk','The waiter is free meanwhile','While a cook digs through the pantry, the waiter has nothing to do for table 3. If table 5 buzzes, he serves them. That’s the whole trick: one waiter keeps many tables happy because he never stands around waiting.'],
+['loop','The kitchen bell rings','The cook is done and rings the bell. The waiter hears it but finishes what he’s doing first; he never drops a plate mid-table. Then he collects the order.'],
+['app','Back to table 3’s recipe','The waiter carries on exactly where the await paused him, file text in hand, and puts it on the tray: res.end(text). The tray is the res he was handed at step 4.'],
+['http','The order pad works in reverse','Before it leaves, the order pad writes the reply in the restaurant’s standard format: “HTTP/1.1 200 OK”, a couple of header lines, a blank line, then your text.'],
+['socket','The host carries it to the table','The waiter hands those bytes to the host, the OS, who delivers them to the same table the order came from.'],
+['browser','The diner gets “Hello!”','One waiter, many tables, and he never stood still waiting on the pantry. That’s Node.']
+],
+// flow: connector ids active per step: [id, reversed]
+flow:[[['net']],[['net']],[['ls']],[['hl',1]],[['ah',1]],[['ap']],[['pd']],[['pl',1]],[['ah',1]],[['ah']],[['hl'],['ls']],[['net',1]]],
+cards:[['How do raw bytes become req and res?','Node HTTP','node-http'],['Why doesn’t one slow request block the others?','Event loop','event-loop'],['What’s a socket, really?','TCP socket','tcp-socket'],['What is the worker pool?','Worker pool','worker-pool']]},
+'node-http':{stack:'node',title:'Node HTTP',crumb:'Node HTTP',parent:'node',boxes:{serializer:{code:1},wo:{wire:'wire'},wi:{wire:'wire'}},steps:[
+[['parser','serializer'],'The order pad isn’t another restaurant','You might picture Node HTTP as a second restaurant standing in front of yours. It isn’t. It’s the waiter’s own order pad: it ships with Node, lives in your process, and its one job is to speak HTTP so your recipe book doesn’t have to.'],
+[['wi'],'What lands on the table: shorthand','The slip on the table is just bytes. 47 45 54 are the codes for G, E, T. The table has no idea where one order ends; to it, this is a stream of scribbles.'],
+[['parser'],'Reading the shorthand','The order pad knows HTTP’s layout: a request line, header lines, then a blank line that means “end of order.” It fills in a clean ticket, req, so you read req.method instead of decoding scribbles.'],
+[['handler'],'A ticket and an empty tray','The pad then hands your recipe two things: req, the ticket (what was asked), and res, an empty tray for the answer. Express and friends are fancier recipe books built on exactly this moment.[[i:express]]'],
+[['handler','serializer'],'You put the dish on the tray',`res.end("Hi") is you saying "that's the dish, send it out." You hand over plain text and leave the presentation to the order pad.`],
+[['serializer'],'First, weigh the dish',`Because you gave res.end the whole answer at once, the pad can measure it before anything leaves: "Hi" is 2 bytes. That number becomes Content-Length, so the diner knows exactly where the dish ends.`],
+[['serializer'],'Write the top line of the bill',`Every reply starts with a status line: HTTP/1.1 200 OK. You never typed 200; it's what the pad writes unless you choose another code.`],
+[['serializer'],'Add the house notes',`Next come headers Node writes without being asked: the Date, and Connection: keep-alive, which tells the diner the table stays open for another order. Anything you set with res.setHeader would be written here too.`],
+[['serializer'],'Note the size, then a blank line',`Content-Length: 2 goes on, then an empty line. That blank line, the bytes 0D 0A 0D 0A, is the signal: the notes are over and the food starts here.`],
+[['serializer'],'Bill and dish share one tray',`The pad joins the header text and "Hi" into one string, so they leave together in a single trip.`],
+[['serializer','wo'],'Handed to the host',`socket.write(data) is the handoff. From here the host, the OS, carries the bytes to the table. Your process is done with this request.`]
+],
+flow:[[['c1'],['c2']],[['c0']],[['c0']],[['c1']],[['c2']],[],[],[],[],[],[['c3']]],
+cards:[['Where do those bytes wait before Node reads them?','Socket buffers','buffers'],['What’s a socket, really?','TCP socket','tcp-socket'],['Back to the whole flow','Inside Node.js','node']]},
+'event-loop':{stack:'node',title:'Event loop',crumb:'Event loop',parent:'node',boxes:{buzzer:{look:'epoll'},kitchen:{look:'worker-pool'},handler:{code:1}},steps:[
+[["timers", "pending", "poll", "check", "close"],`It's a routine, not another worker`,`The event loop isn't a separate machine or a second waiter. It's the round your one waiter walks, over and over: the same stops in the same order. Node starts it once your file has run top to bottom, and keeps walking as long as there's anything left to wait for.[[i:why-one]]`],
+[["timers"],`First stop: the kitchen timers`,`Anything you scheduled with setTimeout whose time is up gets handled here. Nothing's due for us, so he moves on.`],
+[["poll", "buzzer"],`The buzzer panel, and a rest`,`This is the big stop. He checks the panel for tables that have buzzed. If none have and no timer is due soon, he rests right here until one does. That's where an idle Node server spends its time, using no CPU.`],
+[["poll", "handler"],`Table 3 buzzes`,`The socket has bytes. Still at this stop, he runs table 3's callback: the order pad turns the bytes into req, and your handler starts.`],
+[["handler", "kitchen", "micro"],`The slow part goes to the kitchen`,`Your handler reaches await readFile. The read goes to the kitchen and your handler returns for now. Before taking another step he clears his quick follow-up list (finished promises and process.nextTick calls).[[i:nexttick]] Nothing on it is ready yet.`],
+[["check"],`Jobs promised for right after`,`Anything queued with setImmediate runs here, straight after the buzzer stop. Nothing for us.`],
+[["close"],`Clearing tables that emptied`,`Connections that ended get their 'close' handlers here. Then the round starts again.`],
+[["poll", "kitchen"],`Next lap: the kitchen bell`,`On the next lap the panel shows the kitchen is done. He runs the completion, which fulfils the promise your handler was awaiting.`],
+[["micro", "handler"],`Your handler picks up again`,`Continuing after an await is a quick follow-up, so it runs immediately after that callback, before he walks on. Your handler calls res.end(text) and the reply heads out.`],
+[["timers", "pending", "poll", "check", "close", "handler"],`What breaks it: doing the chopping yourself`,`Suppose your handler ran a loop that takes 200 ms. The waiter would be stuck chopping: no buzzer answered and no bell heard, for every table, for 200 ms. The one rule: keep every stop short and send slow work to the kitchen.`]
+],
+cards:[['How does epoll watch thousands of sockets?','epoll','epoll'],['What runs in the worker pool?','Worker pool','worker-pool'],['Back to the whole flow','Inside Node.js','node']]}
+};
+
+/* ---------- Node.js completion levels: libuv, worker-pool, threads, tcp-socket, epoll, buffers ---------- */
+LEVELS.libuv={stack:'node',title:'libuv',crumb:'libuv',parent:'node',boxes:{loop:{look:'event-loop'},poller:{look:'epoll'},tp:{look:'worker-pool',code:1}},steps:[
+[['uv'],`The restaurant's back office`,`libuv is the C library under Node that does every kind of waiting. In the restaurant it's the back office: the buzzer panel and the kitchen dispatch, the machinery your one waiter relies on but never sees. Node's net, fs and dns modules are thin layers over it.`],
+[['loop'],`It owns the waiter's round`,`The event loop you've already walked through belongs to libuv. libuv runs the round of stops; Node plugs your callbacks into it.`],
+[['poller','epollbox'],`Tables wired to a panel`,`For network connections, libuv sets each socket to non-blocking and registers it with the operating system's own panel: epoll on Linux, kqueue on macOS, IOCP on Windows. One rest at the panel can watch thousands of tables.[[i:iocp]]`],
+[['tp','fs'],`Jobs the panel can't watch`,`Files are different. Most operating systems have no dependable way to say "tell me when this disk read is done", so libuv hands file work to a small kitchen of threads that do the blocking for you.`],
+[['tp','dns'],`The kitchen's other jobs`,`The same kitchen handles dns.lookup, which asks the system's resolver, plus some crypto and zlib compression in Node. They all share the same cooks.[[i:dnslookup]]`],
+[['tp','loop'],`The bell back to the waiter`,`When a cook finishes, libuv rings a bell the panel can hear (an internal async handle). On the next poll stop, the waiter runs your callback, on the main thread as always.`],
+[['api'],`One interface, every platform`,`That's libuv's real job: your code calls fs.readFile or net.connect the same way on Linux, macOS and Windows, and libuv picks the right machinery underneath.`]
+],
+flow:[[],[],[['lp'],['pe']],[['pf']],[['pd']],[['pl']],[['ag']]],
+cards:[['How does epoll watch thousands of sockets?','epoll','epoll'],['What runs in the worker pool?','Worker pool','worker-pool'],['Back to the whole flow','Inside Node.js','node']]};
+LEVELS['worker-pool']={stack:'node',title:'Worker pool',crumb:'Worker pool',parent:'node',boxes:{pool:{look:'threads'},queue:{code:1}},steps:[
+[['pool'],`Four cooks, no JavaScript`,`The worker pool is four native threads inside libuv: the kitchen's four cooks. They run C code for slow jobs. Your JavaScript never runs on them; it stays with the one waiter.`],
+[['main','queue'],`Orders go on the rail`,`Every fs call, dns.lookup or async crypto call becomes a job on a queue. Say four file reads, A to D, arrive at once.`],
+[['pool'],`Every cook is busy`,`Each cook takes one job and blocks on the disk. Meanwhile the waiter is free; he's still answering tables.`],
+[['queue'],`The fifth order waits`,`A fifth read, E, arrives. All four cooks are busy, so E waits on the rail. Four threads isn't a limit on connections; it's a limit on slow jobs running at the same time.`],
+[['t2','comp'],`B finishes first`,`Cook two finishes B and puts the result on the pass. A cook never calls your callback; he only rings the bell.`],
+[['t2','queue'],`The freed cook takes E`,`The free cook picks up E straight away. The others carry on independently.`],
+[['main'],`The waiter delivers B`,`On its next poll stop, the event loop runs B's callback on the main thread. If you have a lot of file or crypto work, you can hire more cooks with UV_THREADPOOL_SIZE, set before Node starts.[[i:poolsize]]`]
+],
+flow:[[],[['mq']],[['qt']],[['mq']],[['tc']],[['qt']],[['cm']]],
+cards:[['Thread? I thought JavaScript was single-threaded','Threads','threads'],['How does libuv decide what goes here?','libuv','libuv'],['Back to the whole flow','Inside Node.js','node']]};
+LEVELS.threads={stack:'node',title:'Threads',crumb:'Threads',parent:'worker-pool',boxes:{worker:{code:1}},steps:[
+[['proc'],`One restaurant, several staff`,`A thread is a line of work the operating system schedules onto a CPU core. A process is the restaurant: the memory and resources its threads share. A Node app is one process with several threads.`],
+[['main'],`Your JavaScript has one waiter`,`By default all your JavaScript runs on the main thread: one call stack, one thing at a time. That's what "single-threaded" means. It describes your code, not the whole process.`],
+[['pool'],`The cooks are threads too`,`The four pool threads run alongside, doing file and DNS work in C. While a cook reads a file, the waiter runs another request, and on a multi-core machine they really do run at the same moment.`],
+[['v8'],`Staff you never see`,`V8, the engine that runs your JavaScript, keeps its own helper threads for garbage collection and compiling hot code. They never run your code either.`],
+[['worker'],`Hiring a second waiter`,`If you need JavaScript running in parallel, you ask for it: new Worker() from node:worker_threads. Each worker is a separate JavaScript world with its own event loop and memory, and you talk to it by passing messages.[[i:workers]]`],
+[['sched','cores'],`Who decides who runs`,`The operating system's scheduler puts whichever threads are ready onto the CPU cores. Node decides what work goes where; the OS decides when each thread gets a core.`]
+],
+flow:[[],[],[],[],[],[['sc']]],
+cards:[['Back to the worker pool','Worker pool','worker-pool'],['Back to the whole flow','Inside Node.js','node']]};
+LEVELS['tcp-socket']={stack:'node',title:'TCP socket',crumb:'TCP socket',parent:'node',boxes:{recv:{look:'buffers'},conn:{wire:'wire'},node:{code:1}},steps:[
+[['browser','listen'],`The front door at port 3000`,`When your server calls listen(3000), the OS opens a listening socket: the restaurant's front door. It never carries a request; its only job is to let new diners in.`],
+[['listen','accept'],`The handshake at the door`,`The browser knocks (TCP calls it SYN), the OS answers, the browser confirms. This three-way handshake happens entirely in the kernel, before Node knows anyone's there. Finished connections wait in the accept queue.[[i:handshake]]`],
+[['accept','conn'],`A table of their own`,`libuv calls accept(). The OS takes the next connection off the queue and gives it a brand-new connected socket, its own table with its own number: file descriptor 23.`],
+[['conn'],`A number for a table`,`A file descriptor is just a small integer your process uses to name something the kernel owns: a file, a pipe, or this connection. The connection itself is identified by four things: both IP addresses and both ports.`],
+[['recv'],`Slips pile up on the tray`,`Bytes from the browser land in fd 23's receive buffer, in order. TCP delivers a stream, not messages: one request may arrive in several pieces, or two requests may arrive together.`],
+[['conn','node'],`Collected without waiting`,`When epoll reports fd 23 readable, libuv does a non-blocking read and hands the bytes to Node's net.Socket, which feeds Node HTTP. If nothing's there, the read returns at once instead of waiting.`],
+[['send'],`The reply goes on the outgoing tray`,`socket.write copies your reply into fd 23's send buffer and returns. The kernel sends it when it can, so a successful write means "accepted by the kernel", not "received by the browser".`]
+],
+flow:[[['sy']],[['hd']],[['ac']],[],[],[['rw']],[['rw',1]]],
+cards:[['Where do bytes wait before Node reads them?','Socket buffers','buffers'],['How does Node know fd 23 is readable?','epoll','epoll'],['Back to the whole flow','Inside Node.js','node']]};
+LEVELS.epoll={stack:'node',title:'epoll',crumb:'epoll',parent:'libuv',boxes:{uv:{code:1}},steps:[
+[['uv'],`Build the panel`,`Once, at startup, libuv asks the kernel for an epoll instance with epoll_create1. Think of it as a buzzer panel the kernel keeps up to date for you.`],
+[['il'],`Wire up the tables`,`For each socket it cares about, libuv calls epoll_ctl to add it to the interest list, with what it's waiting for, usually "readable". The registration stays; it isn't repeated every lap.`],
+[['uv'],`Rest at the panel`,`In the poll phase, libuv calls epoll_wait with a timeout set by the next due timer. If no buzzer is lit, the thread sleeps right there, using no CPU, until one lights or the timeout ends.`],
+[['s23','rl'],`A buzzer lights`,`Bytes arrive for fd 23. The kernel puts fd 23 on the ready list the moment that happens; nobody had to go and check.`],
+[['rl','uv'],`Only the lit ones come back`,`epoll_wait returns just the ready entries, like "fd 23: readable". Its cost depends on how many are ready, not how many are watched, which is why ten thousand idle connections cost almost nothing.[[i:select]]`],
+[['uv','s23'],`Then libuv does the read`,`epoll only says who's ready; it doesn't read the bytes. libuv now does a non-blocking read on fd 23 and runs its callback. The registration stays for next time.`]
+],
+flow:[[],[],[],[['rd']],[['rd']],[]],
+cards:[["What's on the other end of fd 23?",'TCP socket','tcp-socket'],['Back to the event loop','Event loop','event-loop'],['Back to the whole flow','Inside Node.js','node']]};
+LEVELS.buffers={stack:'node',title:'Socket buffers',crumb:'Socket buffers',parent:'tcp-socket',boxes:{stream:{code:1}},steps:[
+[['recv'],`A tray of fixed size`,`Every connected socket's receive buffer has a size limit set by the kernel. Bytes wait there until your process reads them.`],
+[['sender','recv'],`The sender knows how much room is left`,`With every acknowledgement, TCP tells the sender how much space is free: the receive window. The sender never sends more than that.`],
+[['recv'],`If you stop reading`,`If your process stops reading, because the main thread is blocked or a stream is paused, the tray fills and the window shrinks to zero. The sender stops and waits; nothing is lost.`],
+[['read','recv'],`Reading frees space`,`When libuv reads, bytes move from the kernel into Node's memory, the window opens again and the sender carries on. A slow reader slows the sender: that's flow control.`],
+[['stream'],`The same idea in Node streams`,`Node calls this backpressure. req is a readable stream you can pause, and res.write returns false once its buffer passes a limit, meaning "wait for the 'drain' event before writing more".[[i:hwm]]`],
+[['wr','send'],`The outgoing side`,`Sending works the same way. If the browser reads slowly, your send buffer fills, libuv stops writing and Node holds the rest in memory. Respecting 'drain' keeps that memory from growing without limit.`]
+],
+flow:[[],[['net']],[],[['rd']],[['st']],[['ws'],['sr']]],
+cards:[['Back to the socket','TCP socket','tcp-socket'],['What happens on the wire?','On the wire','wire'],['Back to the whole flow','Inside Node.js','node']]};
+
+const NOTES={
+express:{t:'Same moment, different recipe books',p:[
+`Plain Node: you get one function for every request. You check req.url yourself, read the body yourself (it arrives as a stream), and set every header yourself.`,
+`**Express** adds a seating chart and a line of checks. Routing: app.get('/hello', …) picks the function for you. Middleware: each request passes through a chain of functions, each calling next(). Helpers like res.json() set the headers for you.`,
+`**Fastify** keeps the same idea, but describes each route's input and output with a schema. That gives it validation and very fast JSON writing.`,
+`**Koa** (by Express's original team) is built around async/await. Middleware wraps around the request like layers of an onion, and req and res are bundled into one ctx object.`],
+m:`Under all of them, node:http still hands over the same req and res.`},
+'why-one':{t:'Why one waiter?',p:[
+`Many older servers, such as classic Java servlet containers, give every request its own thread: one waiter per table. That's simple, but each waiter costs memory, and most of their time is spent waiting.`,
+`Node bets that waiting is the common case, so one waiter handles every table and nobody stands idle. The trade-off: one waiter can't do two pieces of heavy work at once.`]},
+nexttick:{t:'nextTick vs promises',p:[
+`Both are quick follow-ups that run before the loop moves on. process.nextTick callbacks go first, then finished promises (including code after an await).`,
+`Too many nextTick calls can starve everything else, so promises are the usual choice.`]},
+iocp:{t:'Readiness vs completion',p:[
+`epoll and kqueue tell libuv a socket is ready, and then libuv does the read. Windows' IOCP works the other way round: libuv starts the read and Windows reports when it has finished. libuv hides the difference from Node.`]},
+dnslookup:{t:'dns.lookup vs dns.resolve',p:[
+`dns.lookup uses the operating system's resolver (getaddrinfo), which blocks, so it runs on the thread pool. The dns.resolve functions speak DNS over the network themselves through the c-ares library, so they don't use the pool.`]},
+poolsize:{t:'Sizing the pool',p:[
+`UV_THREADPOOL_SIZE sets the size; the default is 4 and libuv's maximum is 1024. It's read when the pool first starts, so set it in the environment before launching Node. More threads help when jobs wait on disk or DNS; for CPU-heavy crypto, more threads than CPU cores mostly adds switching.`]},
+workers:{t:'worker_threads vs the pool',p:[
+`The libuv pool is fixed, runs C code and serves Node's own APIs. worker_threads are threads you create, each running your JavaScript in its own isolated engine. Messages between them are copied; only a SharedArrayBuffer is truly shared.`]},
+handshake:{t:'The three-way handshake',p:[
+`SYN: the client asks to open a connection and picks a starting sequence number. SYN-ACK: the server agrees and picks its own. ACK: the client confirms. Only then does the connection sit in the accept queue. Node's 'connection' event fires after accept(), well after this is done.`]},
+select:{t:'Why not just check every socket?',p:[
+`The older select() and poll() calls hand the kernel the whole list on every call, and it scans all of it, so the cost grows with every idle connection. epoll keeps the list inside the kernel and reports only what changed. macOS's kqueue and Windows' IOCP solve the same problem in their own ways.`]},
+hwm:{t:'highWaterMark',p:[
+`Each Node stream has a highWaterMark: the buffer size at which write() starts returning false. For byte streams it's 64 KiB in current Node versions (16 KiB before Node 22). write() still accepts data past it; ignoring the false doesn't lose data, it just grows memory.`]}
+};
+
+const ELCODE=[
+String.raw`server.on('request', async (req, res) => {         // lap 1, poll phase: socket readable`,
+String.raw`  if (req.url === '/hello') {`,
+String.raw`    const text = await readFile('greeting.txt')   // to the worker pool; handler returns`,
+String.raw`    res.end(text)                                 // lap 2: runs as a microtask`,
+String.raw`  }`,
+String.raw`})`
+];
+const ELHL={3:[0,1],4:[2],7:[2],8:[3]};
+
+/* ---------- say it aloud: SAY[levelId] = [cardA, cardB]; points = 3 points of 3 chunks ---------- */
+const SAY={
+node:[
+{label:'A',title:`How a request is served`,frame:`Answer first`,feel:`Calm, walking a peer through a request. One breath per point.`,question:`How does one Node process serve a request?`,points:[
+[`One Node process`,`one main thread runs your JavaScript`,`the OS and libuv do the waiting`],
+[`A request arrives on a socket`,`libuv wakes the loop, Node HTTP builds req and res`,`your handler runs and hands slow work to the pool`],
+[`So the takeaway`,`the main thread never waits on I/O`,`that's how one thread serves many connections`]]},
+{label:'B',title:`Where it breaks`,frame:`What → So what → Now what`,feel:`Matter-of-fact, like an incident review.`,question:`What happens when a handler blocks?`,points:[
+[`What: a handler runs 200 ms of synchronous work`,`the main thread is busy`,`no socket is read, no callback runs`],
+[`So what: every request waits`,`latency climbs for all users`,`not just the slow one`],
+[`Now what: keep callbacks short`,`use the async file and crypto APIs`,`move heavy JavaScript to worker_threads`]]}],
+'node-http':[
+{label:'A',title:`What Node HTTP is`,frame:`Answer first`,feel:`Precise and a little dry.`,question:`What is Node HTTP?`,points:[
+[`Node HTTP is the built-in http module`,`JavaScript on top of the llhttp parser`,`running inside your own process`],
+[`Inbound`,`it parses the request line, headers and blank line`,`into req, with the body as a stream`],
+[`Outbound`,`it writes the status line, headers and a blank line before your body`,`and hands it to the socket in one write`]]},
+{label:'B',title:`What Node writes for you`,frame:`What → So what → Now what`,feel:`Curious, as if pointing at the bytes.`,question:`What does Node add when you call res.end("Hi")?`,points:[
+[`What: Node adds Date and Connection: keep-alive`,`and works out Content-Length: 2`,`so two bytes of body become about a hundred on the wire`],
+[`So what: the client knows exactly where the body ends`,`and can reuse the connection`,`without you writing a single header`],
+[`Now what: if you send the body in pieces with res.write`,`Node can't know the length up front`,`so it switches to Transfer-Encoding: chunked`]]}],
+'event-loop':[
+{label:'A',title:`What the event loop is`,frame:`Answer first`,feel:`Unhurried. Let "not a separate worker" land.`,question:`What is the event loop?`,points:[
+[`The event loop is the main thread's routine`,`not a separate worker`,`it runs the same phases in a fixed order`],
+[`Timers, poll, check, close`,`poll is where it waits on epoll`,`and runs I/O callbacks when sockets are ready`],
+[`After every callback`,`it drains microtasks, nextTick first, then promises`,`that's where code after await resumes`]]},
+{label:'B',title:`Why one thread`,frame:`Why → How → What`,feel:`Confident, making a design argument.`,question:`Why does Node use one thread instead of one per request?`,points:[
+[`Why: most server time is waiting`,`on sockets, disks and other services`,`a thread per request mostly sits idle`],
+[`How: one thread runs only work that's ready`,`the OS reports readiness through epoll`,`slow native work goes to the pool`],
+[`What you get: thousands of connections on one thread`,`little memory per connection`,`at the cost that CPU-heavy work blocks everyone`]]}],
+wire:[
+{label:'A',title:`After socket.write()`,frame:`Answer first`,feel:`Steady, tracing the path with your hand.`,question:`What happens to your reply after socket.write()?`,points:[
+[`Everything above the socket is your process`,`HTTP, plus TLS for HTTPS`,`then socket.write calls write()`],
+[`The kernel takes over`,`TCP adds ports and sequence numbers`,`IP adds addresses and picks the route`],
+[`Ethernet wraps each hop`,`the network card sends it by DMA`,`the receiver unwraps in reverse and acknowledges`]]},
+{label:'B',title:`Why the kernel line matters`,frame:`What → So what → Now what`,feel:`Deliberate. The boundary is the point.`,question:`Why does the user / kernel boundary matter?`,points:[
+[`What: write() is a system call`,`the CPU switches to kernel mode`,`and the kernel copies your bytes into its own buffer`],
+[`So what: past that line your process can't see the data`,`with HTTPS it's already encrypted`,`so the kernel can't see inside either`],
+[`Now what: debugging below the line`,`means kernel-level tools like tcpdump or ss`,`not your application logs`]]}],
+libuv:[
+{label:'A',title:`What libuv does`,frame:`Answer first`,feel:`Calm, at a whiteboard with a peer. Land point 1, then pause.`,question:`What is libuv?`,points:[
+[`libuv is Node's I/O engine`,`a C library that owns the event loop`,`it does the waiting so JS never has to`],
+[`Two strategies`,`sockets: non-blocking, watched by epoll, kqueue or IOCP`,`files, dns.lookup, crypto: a pool of four threads`],
+[`So the takeaway`,`connections scale almost for free`,`the thread pool is the limit to watch`]]},
+{label:'B',title:`The design choice`,frame:`Trade-off → Hidden cost → Recommendation`,feel:`Settled authority. Slow down on point 2.`,question:`Why does libuv use two different strategies?`,points:[
+[`Trade-off: OS polling scales to tens of thousands of sockets`,`but only where the OS can notify`,`the pool works for anything, but each job holds a thread`],
+[`Hidden cost: one shared pool`,`fs, dns.lookup, crypto, zlib all compete`,`slow DNS lookups can stall your file reads`],
+[`Recommendation: treat the pool as scarce`,`size UV_THREADPOOL_SIZE to the load`,`heavy JavaScript goes to worker_threads instead`]]}],
+'worker-pool':[
+{label:'A',title:`What the worker pool is`,frame:`Answer first`,feel:`Plain and exact. No hand-waving on point 1.`,question:`What is the worker pool?`,points:[
+[`Four native threads inside libuv`,`they run blocking C work`,`your JavaScript never runs on them`],
+[`What uses it`,`most fs calls and dns.lookup`,`async crypto and zlib`],
+[`So the takeaway`,`it limits slow jobs at once, not connections`,`sockets never touch it`]]},
+{label:'B',title:`When the pool saturates`,frame:`What → So what → Now what`,feel:`Calm, like explaining a latency graph.`,question:`What happens when the pool is full?`,points:[
+[`What: five slow jobs, four threads`,`the fifth waits in the queue`,`even if it's unrelated work`],
+[`So what: slow dns.lookup calls`,`can delay your file reads`,`with no error, only latency`],
+[`Now what: raise UV_THREADPOOL_SIZE for heavy fs or crypto`,`use dns.resolve for bulk lookups`,`measure before tuning`]]}],
+threads:[
+{label:'A',title:`Single-threaded, precisely`,frame:`Answer first`,feel:`Relaxed confidence; this clears up a common myth.`,question:`Is Node single-threaded?`,points:[
+[`Your JavaScript is single-threaded`,`one call stack on the main thread`,`the process is not`],
+[`Alongside it`,`four libuv pool threads and V8's helper threads`,`none of them run your code`],
+[`For parallel JavaScript`,`you create worker_threads`,`each with its own event loop and memory`]]},
+{label:'B',title:`Pool vs workers`,frame:`Why → How → What`,feel:`Measured, choosing the right tool.`,question:`When do you reach for worker_threads?`,points:[
+[`Why: CPU-heavy JavaScript blocks the main thread`,`the pool can't help`,`it only runs Node's C work`],
+[`How: a Worker gets its own V8 and event loop`,`you pass messages`,`copied unless you use SharedArrayBuffer`],
+[`What: workers for CPU-bound JavaScript`,`keep I/O on the main thread`,`it's already non-blocking`]]}],
+'tcp-socket':[
+{label:'A',title:`What a socket is`,frame:`Answer first`,feel:`Concrete; draw the two boxes in the air.`,question:`What is a socket?`,points:[
+[`A socket is a kernel object`,`for one end of a connection`,`your process holds it as a file descriptor`],
+[`One listening socket per port`,`one connected socket per client`,`created by accept() after the handshake`],
+[`Each connected socket has`,`a receive buffer and a send buffer`,`and TCP gives a byte stream, not messages`]]},
+{label:'B',title:`Stream, not messages`,frame:`What → So what → Now what`,feel:`Careful; this is where bugs come from.`,question:`Why doesn't one read equal one request?`,points:[
+[`What: TCP delivers bytes in order`,`with no message boundaries`,`one read can hold half a request, or two`],
+[`So what: something has to find the boundaries`,`for HTTP that's the parser`,`using the blank line and Content-Length`],
+[`Now what: never assume one 'data' event is one message`,`buffer until the protocol says it's complete`,`and let Node HTTP do it for HTTP`]]}],
+epoll:[
+{label:'A',title:`What epoll is`,frame:`Answer first`,feel:`Crisp; this is the one fact that explains Node's scale.`,question:`What is epoll?`,points:[
+[`epoll is Linux's readiness API`,`you register sockets once`,`the kernel tracks which are ready`],
+[`epoll_ctl adds a socket to the interest list`,`epoll_wait sleeps until one is ready`,`and returns only the ready ones`],
+[`So the cost scales with activity`,`not with connections`,`that's how one thread holds thousands`]]},
+{label:'B',title:`Readiness, not data`,frame:`What → So what → Now what`,feel:`Precise; separate the two ideas clearly.`,question:`What does epoll actually tell libuv?`,points:[
+[`What: epoll reports readiness`,`not data`,`libuv still has to do the read`],
+[`So what: readable may mean a few bytes`,`not a whole request`,`the parser decides when it's complete`],
+[`Now what: on macOS it's kqueue, on Windows IOCP`,`libuv hides the difference`,`your Node code doesn't change`]]}],
+buffers:[
+{label:'A',title:`What backpressure is`,frame:`Answer first`,feel:`Even and patient; it's a flow, not an alarm.`,question:`What is backpressure?`,points:[
+[`Backpressure is a slow reader`,`slowing down a fast writer`,`from TCP all the way up to Node streams`],
+[`In TCP`,`the receive window advertises free space`,`a full buffer stops the sender`],
+[`In Node`,`write() returns false past highWaterMark`,`and you wait for 'drain'`]]},
+{label:'B',title:`Ignoring it`,frame:`What → So what → Now what`,feel:`Matter-of-fact, like a production postmortem.`,question:`What happens if you ignore write() returning false?`,points:[
+[`What: your code keeps writing`,`to a client that reads slowly`,`ignoring the false`],
+[`So what: Node buffers everything in memory`,`one slow client can grow memory`,`without any error`],
+[`Now what: respect 'drain'`,`or use pipe() or pipeline()`,`which handle it for you`]]}]
+};
+
+/* ---------- scenes ---------- */
+function sceneNode(w,s){
+const keys=stepKeys('node',s),on=k=>keys.includes(k);
+const act={};(LEVELS.node.flow[s]||[]).forEach(([id,rev])=>act[id]=rev?'r':'f');
+const nar=w<460,m=nar?36:46,gap=nar?16:24;
+const half=Math.floor((w-2*m-gap)/2),x1=m,x2=m+half+gap,half2=Math.floor((w-60-24)/2),ox2=30+half2+24;
+const sh=(tagW('look')+tagW('wire')+6+18>half2)?100:72;
+const bx=30,bw=w-60,hh=nar?80:72;
+const conn=(id,fwd,rev)=>{const a=act[id];return path(a==='r'?rev:fwd,!!a)};
+let o='';
+o+=box(bx,4,bw,54,'Browser','',on('browser'));
+o+=grp(30,80,w-60,330,'Node.js process');
+o+=box(m,116,w-2*m,76,'V8 · your app',s<5?'GET /hello → readFile(…)':'await … → res.end(text)',on('app'));
+o+=conn('ah',`M${x1+half/2} 192V228`,`M${x1+half/2} 228V192`);
+o+=conn('ap',`M${x2+half/2} 192V228`,`M${x2+half/2} 228V192`);
+o+=conn('hl',`M${x1+half/2} ${228+hh}V330`,`M${x1+half/2} 330V${228+hh}`);
+o+=conn('pl',`M${x2} 270H${x2-gap/2}V359H${x1+half}`,`M${x1+half} 359H${x2-gap/2}V270H${x2}`);
+o+=conn('ls',`M${x1+half/2} 388V452`,`M${x1+half/2} 452V388`);
+o+=conn('pd',`M${x2+half} 264H${w-38}V452`,`M${w-38} 452V264H${x2+half}`);
+const my=452+sh/2;
+o+=conn('net',`M${bx} 31H14V${my}H30`,`M30 ${my}H14V31H${bx}`);
+o+=box(x1,228,half,hh,'Node HTTP','parse / write',on('http'),'http');
+o+=box(x2,228,half,hh,'Worker pool','file read',on('pool'),'pool');
+o+=box(x1,330,half,58,'Event loop','',on('loop'),'loop');
+o+=box(x2,330,half,58,'libuv','',false,'libuv');
+o+=T(30,438,'Operating system','lbl');
+o+=box(30,452,half2,sh,'TCP socket',':3000',on('socket'),'socket');
+o+=box(ox2,452,half2,sh,'Filesystem','greeting.txt',on('disk'));
+return {o,h:462+sh};
+}
+function sceneHttp(w,s){
+const keys=stepKeys('node-http',s),on=k=>keys.includes(k);
+const act={};(LEVELS['node-http'].flow[s]||[]).forEach(([id])=>act[id]=1);
+const Y=[8,100,192,284,376],c=w/2,H=72;
+const rows=[['Wire bytes · in','47 45 54 20 2f …','GET /hello HTTP/1.1','wi'],['Node HTTP parser','req.method = "GET"','req.url = "/hello"','parser'],['Your handler','(req, res) => { … }','res.end("Hi")','handler'],['Node HTTP serializer','status line + headers',w<460?'Date · Connection · Length':'Date · Connection · Content-Length: 2','serializer'],['Wire bytes · out','48 54 54 50 … 0D 0A 0D 0A 48 69','HTTP/1.1 200 OK … ⏎⏎ Hi','wo']];
+const lab=['bytes','req','res','bytes'];
+let o='';
+for(let i=0;i<4;i++){o+=path(`M${c} ${Y[i]+H}V${Y[i+1]}`,!!act['c'+i]);o+=T(c+12,Y[i]+H+15,lab[i],'lbl')}
+rows.forEach((r,i)=>{o+=box(16,Y[i],w-32,H,r[0],r[1],on(r[3]),r[3],T(28,Y[i]+60,r[2],'sm'))});
+return {o,h:460};
+}
+
+function sceneLoop(w,s){
+const keys=stepKeys('event-loop',s),on=k=>keys.includes(k)?(s===9&&k==='handler'?'warn':true):false;
+const act={bz:s===2,ph:s===3,kp:s===7};
+const ids=['timers','timers','poll','poll','micro','check','close','poll','micro','handler'];
+const NM={timers:'Timers',pending:'Pending',poll:'Poll',check:'Check',close:'Close',micro:'Microtasks',handler:'Your handler'};
+const dk=ids[s],P={},M=8,mk=(id,x,y,bw,bh)=>{P[id]=[x,y,bw,bh]},dsh=d=>`<path class="dsh" d="${d}"/>`;
+let o='',H,cap;
+const draw=()=>{let r='';
+['timers','pending','poll','check','close'].forEach(k=>{const p=P[k];r+=box(p[0],p[1],p[2],p[3],NM[k],'',on(k),k)});
+const q=(id,t,sub)=>{const p=P[id];return box(p[0],p[1],p[2],p[3],t,sub,on(id),id)};
+r+=q('micro','Microtasks','promises · nextTick')+q('buzzer','epoll via libuv','')+q('kitchen','Worker pool','');
+const st=s===9;if(st){const pp=P.poll;r=`<g class="stl">${r}</g>`+(w>=560?T(pp[0],pp[1]+pp[3]+20,'waiting for the main thread','lbl stallL'):'')}
+return r+q('handler','Your handler',st?'blocking 200 ms':'GET /hello')};
+if(w>=560){
+const cx=w/2,pw=120,ph=40,mw=168,mh=56,bw=148,bh=76,gm=Math.round(w*.1),off=mw/2+gm+pw/2,td=Math.round(off*.6);
+const y1=14,ym=150,y0=262,pcy=y0+38,by=254,yc=236,pt=pcy-ph/2;
+mk('close',cx-td-pw/2,y1,pw,ph);mk('timers',cx+td-pw/2,y1,pw,ph);mk('check',cx-off-pw/2,ym,pw,ph);mk('pending',cx+off-pw/2,ym,pw,ph);
+mk('micro',cx-mw/2,ym-8,mw,mh);mk('poll',cx-pw/2,pt,pw,ph);
+mk('handler',M,y0,bw,bh);mk('buzzer',w-M-bw,by,bw,bh);mk('kitchen',w-M-bw,by+bh+10,bw,bh);
+const lc=cx-off,rc=cx+off,cc=cx-td,tc=cx+td,sx=cx-26,ex=cx+26,bl=w-M-bw,xm=Math.round((bl+cx+pw/2)/2);
+o+=path(`M${cc+pw/2} ${y1+ph/2}H${tc-pw/2}`,false)+T(cx,y1+ph/2-6,'next lap','lbl','middle');
+o+=path(`M${tc} ${y1+ph}V84Q${tc} 100 ${tc+16} 100H${rc-16}Q${rc} 100 ${rc} 116V${ym}`,false);
+o+=path(`M${rc} ${ym+ph}V${yc-16}Q${rc} ${yc} ${rc-16} ${yc}H${ex+16}Q${ex} ${yc} ${ex} ${yc+16}V${pt}`,false);
+o+=path(`M${sx} ${pt}V${yc+16}Q${sx} ${yc} ${sx-16} ${yc}H${lc+16}Q${lc} ${yc} ${lc} ${yc-16}V${ym+ph}`,false);
+o+=path(`M${lc} ${ym}V116Q${lc} 100 ${lc+16} 100H${cc-16}Q${cc} 100 ${cc} 84V${y1+ph}`,false);
+o+=dsh(`M${cx-56} ${ym-8}L${cx-84} ${y1+ph}`)+dsh(`M${cx+56} ${ym-8}L${cx+84} ${y1+ph}`)+dsh(`M${cx-mw/2} ${ym+20}H${lc+pw/2}`)+dsh(`M${cx+mw/2} ${ym+20}H${rc-pw/2}`)+dsh(`M${cx} ${ym-8+mh}V${pt}`);
+o+=T(cx-8,221,'after every callback','lbl','end');
+o+=path(`M${cx-pw/2} ${pcy}H${M+bw}`,act.ph)+path(`M${bl} ${by+bh/2}H${cx+pw/2}`,act.bz)+path(`M${bl} ${by+bh+10+bh/2}H${xm}V${pcy+8}H${cx+pw/2}`,act.kp);
+o+=draw();H=by+bh*2+20;cap=[M+6,H-56];
+}else{
+const av=w-2*M,mw=150,gut=28,pn=Math.max(76,Math.min(124,av-mw-gut-24)),g=Math.max(12,Math.min(40,av-pn-mw-gut));
+const x0=M+Math.max(0,Math.floor((av-pn-g-mw-gut)/2)),ry=i=>12+i*56;
+['timers','pending','poll','check','close'].forEach((k,i)=>mk(k,x0,ry(i),pn,40));
+const x1=x0+pn,xm=x1+g,xs=x1+Math.round(g/2),xr=xm+mw+10;
+mk('micro',xm,116,mw,56);
+for(let i=0;i<4;i++)o+=path(`M${x0+pn/2} ${ry(i)+40}V${ry(i+1)}`,false);
+o+=path(`M${x1} 266H${xr-16}Q${xr} 266 ${xr} 250V36Q${xr} 20 ${xr-16} 20H${x1}`,false);
+o+=`<text class="lbl" transform="rotate(-90 ${xr+19} 190)" x="${xr+19}" y="190" text-anchor="middle">next lap</text>`;
+o+=dsh(`M${xs} 40V244`)+[40,88,144,200,244].map(y=>dsh(`M${xs} ${y}H${x1}`)).join('')+dsh(`M${xm} 144H${xs}`);
+o+=T(xm,192,'after every callback','lbl');
+const two=av>=304,bw=148,bh=76,b0=M+Math.floor((av-(two?304:bw))/2);
+mk('buzzer',b0,318,bw,bh);mk('kitchen',two?b0+156:b0,two?318:404,bw,bh);mk('handler',b0,two?404:490,bw,bh);
+o+=T(b0,306,'Linked to Poll','lbl');
+o+=draw();H=(two?404:490)+bh+14;cap=[xm+6,92];
+}
+const d=P[dk],w2=s===9?' warn':'';
+o+=`<circle class="dot${w2}" cx="${d[0]+11}" cy="${d[1]}" r="7"/>`;
+o+=`<circle class="dot${w2}" cx="${cap[0]}" cy="${cap[1]}" r="6"/>`+T(cap[0]+12,cap[1]+4,s===9?(w>=560?'main thread: stuck in your handler':'main thread: stuck'):'main thread','lbl'+(s===9?' stallL':''));
+return {o,h:H,stall:s===9,alt:s===9?'The main thread is stuck inside your handler; everything else waits.':`The main thread is at ${NM[dk]}.`};
+}
+
+const HANDOFF=String.raw`// your process (layers 7–5)
+socket.write(data)              // Node's net.Socket
+  → uv_write(handle, data)      // libuv
+    → write(fd, data, len)      // system call: user → kernel mode
+// the kernel (layers 4–1)
+copy data into a kernel buffer  // sk_buff on Linux
+tcp:    split into segments, add TCP header
+ip:     look up the route, add IP header
+driver: add Ethernet header, queue for the card
+card:   read the frame by DMA, send as signals`.split('\n');
+const NOW=new Date().toUTCString();
+const SRC=[String.raw`res.end("Hi")`,
+String.raw`len = byteLength("Hi")  // 2`,
+String.raw`header  = "HTTP/1.1 200 OK\r\n"`,
+String.raw`header += "Date: " + now() + "\r\n"  // added`,
+String.raw`header += "Connection: keep-alive\r\n"  // added`,
+String.raw`header += "Content-Length: " + len + "\r\n"`,
+String.raw`header += "\r\n"  // blank line`,
+String.raw`data = header + "Hi"  // one string`,
+String.raw`socket.write(data)  // handoff`].map(l=>l.replace('<now>',NOW));
+const HILITE={4:[0],5:[1],6:[2],7:[3,4],8:[5,6],9:[7],10:[8]};
+// [text, step it appears at]
+const OUT=[['HTTP/1.1 200 OK\r\n',6],['Date: '+NOW+'\r\n',7],['Connection: keep-alive\r\n',7],['Content-Length: 2\r\n',8],['\r\n',8],['Hi',9]];
+const enc=new TextEncoder();
+const hex=t=>[...enc.encode(t)].map(b=>b.toString(16).toUpperCase().padStart(2,'0'));
+
+const LAYERS=[[7,'Application'],[6,'Presentation'],[5,'Session'],[4,'Transport'],[3,'Network'],[2,'Data link'],[1,'Physical']];
+const RESP='HTTP/1.1 200 OK\r\nDate: Wed, 09 Dec 2026 06:52:51 GMT\r\nConnection: keep-alive\r\nContent-Length: 2\r\n\r\nHi';
+const PAY=enc.encode(RESP).length;
+const HD={
+tcp:{name:'TCP',size:20,f:['src port 3000','dst port 51000','seq 1001','ack 4202','flags PSH ACK','window 65535']},
+ip:{name:'IP',size:20,f:['src 10.0.0.5','dst 203.0.113.7','protocol 6 (TCP)','TTL 64']},
+eth:{name:'Ethernet',size:14,f:['dst MAC router','src MAC server','type 0x0800 (IPv4)']}};
+const FCS=4,ALL=['tcp','ip','eth'];
+const WSTEPS=[
+{l:7,h:'The dish, ready to go',b:`This is everything the order pad wrote: status line, headers, blank line, "Hi", 101 bytes. So far all of it has happened inside your process.`,p:[],n:'pay'},
+{l:6,h:`Sealed first, if it's HTTPS`,b:`On https, a library inside your process (OpenSSL, which ships with Node) would now seal these bytes in an envelope only the browser can open, after a quick exchange of keys when the table was first set. Our example is plain HTTP, so nothing changes, but remember the rule: anything sealed here, the host never sees inside.`,p:[],tls:1},
+{x:1,h:'Across the counter',b:`socket.write hands the tray to libuv, which makes one system call: write(). At that instant your CPU switches from user mode, where your process can only touch its own memory, to kernel mode. The host copies your bytes into its own buffer (on Linux, an sk_buff); from here they're out of your hands.`,p:[],k:['hband'],cpy:1},
+{l:4,h:'The courier numbers it',b:`The kernel's TCP cuts the stream into pages that fit a van (our reply is one page) and puts a 20-byte slip on each: which table it's for (port 51000), which page this is (sequence 1001), and a request for a signature.`,p:['tcp'],n:'tcp'},
+{l:3,h:'Address and route',b:`IP adds 20 more bytes: from 10.0.0.5 to 203.0.113.7, and a TTL of 64. The kernel checks its routing table to decide which door the parcel leaves by, Ethernet or Wi-Fi.`,p:['tcp','ip'],n:'ip'},
+{l:2,h:'Into the van for the next hop',b:`The network driver adds a 14-byte van label naming this machine and the next depot (your router), plus a 4-byte checksum to catch damage. The van only goes one hop; each router writes a new label and leaves the envelope alone.`,p:ALL,n:'eth'},
+{l:1,h:'Onto the road',b:`The network card pulls the frame straight out of memory, without the CPU copying it (that's DMA), and sends it as electrical pulses or radio. A frame carries at most about 1,500 bytes of envelope, so a big response travels as many numbered pages.`,p:ALL,road:1},
+{l:2,h:'The van is unloaded',b:`At the browser's machine the network card checks the checksum and drops the van label. A damaged frame is thrown away, and TCP will resend that page.`,p:ALL,f:'eth'},
+{l:3,h:'The envelope is opened',b:`The kernel confirms the address is its own and that the contents are for TCP, then removes the IP header.`,p:['tcp','ip'],f:'ip'},
+{l:4,h:'The courier gets a signature',b:`TCP puts the pages in order in that connection's receive buffer and sends back an acknowledgement (the signature). Then the browser is told its socket has bytes, the same "wake me up" trick Node uses.`,p:['tcp'],f:'tcp'},
+{l:7,h:'The browser reads the dish',b:`The browser makes the same crossing in reverse, kernel mode back to user mode, and gets exactly the bytes Node wrote, in order. Its own order pad parses them, and "Hi" appears.`,p:[],n:'pay'}];
+LEVELS.wire={stack:'node',title:'On the wire',crumb:'≋ On the wire',parent:'node-http',overlay:true,accent:'wire',boxes:{hband:{code:1}},side:s=>s<7?'Leaving the server':"At the browser's machine",steps:WSTEPS.map(t=>[t.k||[],t.h,t.b]),cards:[['Back to the order pad','Node HTTP','node-http'],['Back to the whole flow','Inside Node.js','node']]};
+function wireView(i,ctx,S=WSTEPS){
+const st=S[i];
+const total=PAY+st.p.reduce((a,k)=>a+HD[k].size+(k==='eth'?FCS:0),0);
+const tag=st.k?`<button type="button" class="ab" data-act="code" data-box="hband" title="Code (press c)" aria-keyshortcuts="c" aria-expanded="${ctx.codeOpen}" aria-controls="code"><span class="pv v-code">${esc(LAB.code)}</span></button>`:'';
+let h=`<div class="band pay${st.n==='pay'?' new':''}"><div class="pl"><code>${esc('HTTP/1.1 200 OK … Hi')}</code><span>HTTP · ${PAY} bytes</span></div>${tag}</div>`;
+if(st.tls)h=`<div class="band tls ghost"><div class="hd"><b>TLS · HTTPS only</b></div><div class="in">${h}</div></div>`;
+for(const k of ALL){
+if(!st.p.includes(k))continue;
+const d=HD[k],fd=st.f===k?' fade':'',nw=st.n===k?' new':'';
+const hdr=`<div class="hd${fd}"><b>${esc(d.name+' · '+d.size+' bytes')}</b>${d.f.map(f=>`<span>${esc(f)}</span>`).join('')}</div>`;
+const tr=k==='eth'?`<div class="tr${fd}"><b>${esc('FCS · '+FCS+' bytes')}</b></div>`:'';
+h=`<div class="band${nw}">${hdr}<div class="in">${h}</div>${tr}</div>`}
+const rows=LAYERS.map(([n,nm])=>`<div class="rr${n===5||n===6?' l56':''}${st.l===n?' lit':''}"${st.l===n?' aria-current="step"':''}><span class="no">${n}</span><span class="nm">${esc(nm)}</span></div>`);
+const sk=`<div class="sk${st.x?' hot':''}"${st.x?' aria-current="step"':''}><span>your process · user mode</span><div class="ln"><i></i><b>write() crosses here</b><i></i></div><span>the kernel · kernel mode</span></div>`;
+const ruler=rows.slice(0,3).join('')+sk+rows.slice(3).join('');
+return `<div class="wv"><div class="wpic${st.road?' road':''}" role="group" aria-label="${esc(`Step ${i+1} of ${S.length}: ${st.h}. On the wire: ${total} bytes.`)}">${st.cpy?'<div class="cpy">copied into the kernel</div>':''}<div class="outer">${h}</div></div><div class="wruler"><div class="rl" role="group" aria-label="Layers, 7 at the top">${ruler}</div><div class="rcap"><span>your process · user mode</span><span>the kernel · kernel mode</span></div></div></div><div class="tot"><span>On the wire: <b>${total} bytes</b></span><span class="ex">Example addresses</span></div>`;
+}
+
+/* ---------- code listings: CODE[levelId] = {aria, anchor:{frame,tag}, maxW, align, sticky, render(step)} ---------- */
+const lineHtml=(l,cls)=>{const m=l.match(/^(.*?)(\s*\/\/.*)$/),c=m?m[1]:l,cm=m?m[2]:'';return `<div class="${cls}">${esc(c)}${cm?`<span class="cm">${esc(cm)}</span>`:''}</div>`};
+function serializerCode(s){
+const hl=s>=4?HILITE[s]||[]:[],last=hl.length?Math.max(...hl):-1;
+const src=SRC.map((l,i)=>lineHtml(l,`ln${hl.includes(i)?' hl':hl.length&&i>last?' dim':''}`)).join('');
+let right;
+if(s<=4)right=`<p class="none">Nothing written yet</p>`;
+else if(s===5)right=`<p class="none">Body measured: 2 bytes</p>`;
+else{
+const segs=OUT.filter(o=>o[1]<=s);
+const tv=segs.map(([t,at])=>{const body=t.endsWith('\r\n')?esc(t.slice(0,-2))+'<span class="cr">⏎</span>':esc(t);return `<div${at===s?' class="nw"':''}>${body}</div>`}).join('');
+const hv=segs.map(([t,at])=>{const h=hex(t),n=h.length,pairs=h.map((x,k)=>{
+const crlf=t.endsWith('\r\n')&&k>=n-2,sig=s===8&&crlf&&(t==='\r\n'||t==='Content-Length: 2\r\n');
+return `<span class="p${sig?' sg':crlf?' cl':''}${at===s&&!sig?' nw':''}">${x}</span>`}).join(' ');
+return `<div class="hr">${pairs}</div>`}).join('');
+const total=segs.reduce((a,[t])=>a+enc.encode(t).length,0);
+right=`<div class="tv mono">${tv}</div><div class="hv">${hv}</div><div class="bc">${total} bytes</div>${s===10?`<div class="bc"><b>→ socket.write()</b></div>`:''}`;
+}
+return `<h4>How the serializer writes it</h4><div class="cp"><div><h5>Simplified code</h5><div class="mono">${src}</div></div><div><h5>Bytes so far</h5>${right}</div></div><p class="note">Simplified, best-effort sketch of what Node does, not its exact source.</p>`;
+}
+function loopCode(s){
+const hl=ELHL[s]||[];
+const rows=ELCODE.map((l,i)=>lineHtml(l,`ln${hl.includes(i)?' hl':''}`)).join('');
+return `<div class="ecode"><h4>Your handler, lap by lap</h4><div class="mono">${rows}</div><p class="note">readFile here is fs.promises.readFile. Simplified, best-effort sketch.</p></div>`;
+}
+function handoffCode(s){
+let first=true;
+const rows=HANDOFF.map(l=>{if(l.startsWith('// '))return `<div class="ln sec">${esc(l)}</div>`;
+const h=first;first=false;return lineHtml(l,`ln${h?' hl':''}`)}).join('');
+return `<div class="wcode"><h4>How the handoff is written</h4><div class="mono">${rows}</div><p class="note">Python's socket.sendall(data) ends in the same write() call. Simplified, best-effort sketch.</p></div>`;
+}
+/* ---------- code listings for the Node.js completion levels (simplified, best-effort) ---------- */
+const LVCODE=String.raw`fs.readFile('greeting.txt', cb)
+  → uv_fs_read(loop, req, fd, buf, on_done)      // libuv
+    → job queued on the thread pool               // internal work queue
+       worker thread: read(fd, buf, len)          // blocks, off the main thread
+    → uv_async_send(loop)                         // wake the loop
+  → poll phase: on_done(req) → cb(err, data)      // main thread`.split('\n');
+const WPCODE=String.raw`for (const f of ['a', 'b', 'c', 'd', 'e'])
+  fs.readFile(f, done)                              // 5 jobs: 4 run, 'e' waits
+crypto.pbkdf2(pw, salt, 100000, 64, 'sha512', done)  // also a pool job
+dns.lookup('example.com', done)                     // also a pool job
+// UV_THREADPOOL_SIZE=8 node app.js                 // more cooks, set before start`.split('\n');
+const THCODE=String.raw`const { Worker } = require('node:worker_threads')
+const w = new Worker('./heavy.js')          // new thread: own V8, own event loop
+w.postMessage(input)                         // copied across, not shared
+w.on('message', result => res.end(result))  // back on the main thread
+// heavy.js
+parentPort.on('message', x => parentPort.postMessage(crunch(x)))`.split('\n');
+const TCCODE=String.raw`const server = net.createServer(socket => {  // runs after accept(): fd 23
+  socket.on('data', chunk => { /* … */ })    // a chunk, not a whole request
+  socket.write(reply)                         // into the send buffer
+})
+server.listen(3000)                           // socket() → bind() → listen(): fd 21
+// underneath: accept4(21) → 23 · read(23) · write(23)`.split('\n');
+const EPCODE=String.raw`epfd = epoll_create1(0)                                   // once
+epoll_ctl(epfd, EPOLL_CTL_ADD, 23, { events: EPOLLIN })   // once per socket
+loop:
+  n = epoll_wait(epfd, events, max, timeout)              // sleep until ready or timer due
+  for each e in events[0..n]:
+    read(e.fd, buf, len)                                  // non-blocking, then the callback`.split('\n');
+const BFCODE=String.raw`if (!res.write(chunk)) {                    // past highWaterMark
+  source.pause()                            // stop reading for now
+  res.once('drain', () => source.resume())  // carry on when there's room
+}
+pipeline(source, res, done)                 // or let pipeline() handle it all`.split('\n');
+// highlight maps are keyed by 0-based step, values are 0-based line numbers
+const mkCode=(lines,hl,title)=>s=>{const h=hl[s]||[];return `<div class="ecode"><h4>${esc(title)}</h4><div class="mono">${lines.map((l,i)=>lineHtml(l,`ln${h.includes(i)?' hl':''}`)).join('')}</div><p class="note">Simplified, best-effort sketch.</p></div>`};
+const nodeCode=(id,aria,lines,hl)=>({aria,anchor:{frame:`.bx[data-box="${id}"]>rect`,tag:'.tg.t-code .pill'},maxW:940,sticky:true,render:mkCode(lines,hl,aria)});
+const CODE={
+'node-http':{aria:'How the serializer writes it',anchor:{frame:'.bx[data-box="serializer"]>rect',tag:'.tg.t-code .pill'},maxW:940,sticky:true,render:serializerCode},
+'event-loop':{aria:'Your handler, lap by lap',anchor:{frame:'.bx[data-box="handler"]>rect',tag:'.tg.t-code .pill'},maxW:940,render:loopCode},
+wire:{aria:'How the handoff is written',anchor:{frame:'#diagram .pay',tag:'#diagram .ab[data-act="code"] .pv'},maxW:660,align:'start',render:handoffCode},
+libuv:nodeCode('tp','How a file read travels',LVCODE,{3:[0,1,2,3],5:[4,5]}),
+'worker-pool':nodeCode('queue','Pool jobs in your code',WPCODE,{1:[0,1],3:[1]}),
+threads:nodeCode('worker','A second JavaScript thread',THCODE,{4:[1,2,3]}),
+'tcp-socket':nodeCode('node','Sockets in Node',TCCODE,{0:[4],2:[0],5:[1],6:[2]}),
+epoll:nodeCode('uv',"libuv's poll, simplified",EPCODE,{0:[0],1:[1],2:[3],3:[3],4:[4],5:[5]}),
+buffers:nodeCode('stream','Respecting backpressure',BFCODE,{4:[0,1,2,3],5:[4]})
+};
+
+
+/* ---------- scenes for the Node.js completion levels ---------- */
+const grpx=(x,y,w,h,label,on)=>on?`<rect class="grp" x="${x}" y="${y}" width="${w}" height="${h}" rx="10" style="stroke:var(--accent);stroke-width:2;stroke-dasharray:none"/>`+T(x+12,y+22,label,'lbl'):grp(x,y,w,h,label);
+const jsTint=(b,on)=>on?b:b.replace('<rect class="frame"','<rect class="frame" style="fill:color-mix(in srgb,var(--accent) 9%,var(--panel))"');
+const dashed=b=>b.replace('<rect class="','<rect stroke-dasharray="6 4" class="');
+const cell=(x,y,cw,ch,fill,cls)=>`<rect class="${cls||'frame'}" x="${x}" y="${y}" width="${cw}" height="${ch}" rx="3"${fill?` style="fill:var(--${fill});stroke:var(--${fill})"`:''}/>`;
+const cellT=(x,y,t)=>`<text x="${x}" y="${y}" text-anchor="middle" style="fill:var(--accent-ink)">${esc(t)}</text>`;
+const dArrow=d=>`<path class="dsh" d="${d}" marker-end="url(#tw)"/>`;
+const vtxt=(x,y,t)=>`<text class="lbl" transform="rotate(-90 ${x} ${y})" x="${x}" y="${y}" text-anchor="middle">${esc(t)}</text>`;
+const flowOf=(L,s)=>{const a={};(LEVELS[L].flow[s]||[]).forEach(([id,rev])=>a[id]=rev?'r':'f');return a};
+
+function sceneLibuv(w,s){
+const keys=stepKeys('libuv',s),on=k=>keys.includes(k),act=flowOf('libuv',s);
+const nar=w<680,gx=nar?6:30,gw=w-2*gx;
+let o='',H;
+o+=box(gx,4,gw,54,'Node APIs','net · fs · dns · crypto',on('api'));
+o+=path(`M${w/2} 58V84`,!!act.ag);
+if(!nar){
+const g=40,c1w=190,i0=gx+14,iw=gw-28,cw=Math.floor((iw-2*g-c1w)/2),c1=i0,c2=c1+c1w+g,c3=c2+cw+g,r1=116,rh=60,r2=220,os=336;
+o+=grpx(gx,84,gw,212,'libuv',on('uv'));
+o+=path(`M${c2} ${r1+14}H${c1+c1w}`,!!act.lp)+T(c1+c1w+g/2,r1-8,'poll phase','lbl','middle');
+o+=path(`M${c2+cw/2} ${r2}V${r1+rh}`,!!act.pl)+T(c2+cw/2+10,r1+rh+26,'done','lbl');
+o+=path(`M${c1+c1w/2} ${r1+rh}V${os}`,!!act.pe)+T(c1+c1w/2+10,r1+rh+26,'wait for ready sockets','lbl');
+const pa=c2+cw/2,pb=c3+cw/2;
+o+=path(`M${pa} ${r2+rh}V${os}`,!!act.pf)+T(pa+10,314,'blocking read','lbl');
+o+=path(`M${pb} ${r2+rh}V${os}`,!!act.pd)+T(pb+10,314,'dns.lookup','lbl');
+o+=box(c1,r1,c1w,rh,'Socket poller','',on('poller'),'poller');
+o+=box(c2,r1,cw,rh,'Event loop','',on('loop'),'loop');
+o+=box(c3,r1,cw,rh,'Timers','',on('timers'));
+o+=box(c2,r2,2*cw+g,rh,'Thread pool','',on('tp'),'tp');
+o+=T(c1+c1w/2+14,326,'Operating system','lbl');
+o+=box(c1,os,c1w,54,'epoll · kqueue · IOCP','',on('epollbox'));
+o+=box(c2,os,cw,54,'Filesystem','',on('fs'));
+o+=box(c3,os,cw,54,'getaddrinfo (DNS)','',on('dns'));
+H=398;
+}else{
+const x0=18,bw=w-92,xr=x0+bw,ax=x0+24,ex=x0+bw-40,ph=bw>=226?60:84,tY=112,py=172,ey=py+ph+40,sy=ey+60+40,gb=sy+60+16,os=gb+66;
+o+=grpx(gx,84,gw,gb-84,'libuv',on('uv'));
+o+=box(x0,tY,bw,44,'Timers','',on('timers'));
+o+=box(x0,py,bw,ph,'Thread pool','',on('tp'),'tp');
+o+=path(`M${ax} ${py+ph}V${ey}`,!!act.pl)+T(ax+10,ey-14,'done','lbl');
+o+=box(x0,ey,bw,60,'Event loop','',on('loop'),'loop');
+o+=path(`M${ax} ${ey+60}V${sy}`,!!act.lp)+T(ax+10,sy-14,'poll phase','lbl');
+o+=box(x0,sy,bw,60,'Socket poller','',on('poller'),'poller');
+o+=path(`M${ex} ${sy+60}V${os}`,!!act.pe)+T(Math.max(6,ex-168),gb+14,'wait for ready sockets','lbl');
+o+=T(6,os-12,'Operating system','lbl');
+const fy=os+60,dy=fy+60;
+o+=box(x0,os,bw,44,'epoll · kqueue · IOCP','',on('epollbox'));
+o+=box(x0,fy,bw,44,'Filesystem','',on('fs'));
+o+=box(x0,dy,bw,44,'getaddrinfo (DNS)','',on('dns'));
+const l1=w-44,l2=w-18;
+o+=path(`M${xr} ${py+34}H${l1}V${fy+22}H${xr}`,!!act.pf)+vtxt(w-59,Math.round((py+gb)/2),'blocking read');
+o+=path(`M${xr} ${py+18}H${l2}V${dy+22}H${xr}`,!!act.pd)+vtxt(w-31,Math.round((py+gb)/2),'dns.lookup');
+H=dy+44+10;
+}
+return {o,h:H,alt:`libuv, step ${s+1}.`};
+}
+
+function sceneWorkerPool(w,s){
+const keys=stepKeys('worker-pool',s),on=k=>keys.includes(k),act=flowOf('worker-pool',s);
+const L=12,R=w-46,bw=R-L,ax=L+28,qy=98,py=226;
+const Q=[[],['A','B','C','D'],[],['E'],['E'],[],[]][s];
+const TS=[['','','',''],['','','',''],['A','B','C','D'],['A','B','C','D'],['A','done B','C','D'],['A','E','C','D'],['A','E','C','D']][s];
+const CP=s===4||s===5?'B ready':'',MS=s===6?`run B's callback`:'';
+let o='';
+o+=box(L,6,bw,50,'Main thread · event loop',MS,on('main'),'main');
+o+=path(`M${ax} 56V${qy}`,!!act.mq)+T(ax+10,80,'fs, dns.lookup, crypto','lbl');
+let q='';for(let i=0;i<5;i++){const x=L+12+i*40,l=Q[i];q+=cell(x,qy+32,34,26,l?'accent':null)+(l?cellT(x+17,qy+50,l):'')}
+o+=box(L,qy,bw,90,'Work queue','',on('queue'),'queue',q);
+o+=path(`M${ax} ${qy+90}V${py}`,!!act.qt)+T(ax+10,py-14,'next job','lbl');
+let tr='';
+for(let i=0;i<4;i++){const y=py+34+i*38,t=TS[i],txt=!t?'idle':t.startsWith('done')?t:'job '+t;
+tr+=`<rect class="${on('t'+(i+1))?'on':'frame'}" x="${L+12}" y="${y}" width="${bw-24}" height="32" rx="5"/>`+T(L+24,y+21,'Thread '+(i+1))+T(L+120,y+21,txt,t?'':'sm')}
+o+=box(L,py,bw,216,'libuv thread pool · default 4','',on('pool'),'pool',tr);
+o+=path(`M${ax} ${py+216}V484`,!!act.tc)+T(ax+10,468,'result','lbl');
+o+=box(L,484,bw,50,'Completion queue',CP,on('comp'),'comp');
+o+=path(`M${R} 509H${w-18}V31H${R}`,!!act.cm)+vtxt(w-32,270,'wake + callback');
+return {o,h:544,alt:`Worker pool, step ${s+1}.`};
+}
+
+function sceneThreads(w,s){
+const keys=stepKeys('threads',s),on=k=>keys.includes(k),act=flowOf('threads',s);
+const nar=w<560,gx=nar?6:30,gw=w-2*gx,rx=gx+12,rw=gw-24;
+const rows=[['main','Main thread','V8 + event loop · your JavaScript',1],['pool','libuv pool ×4','C code: fs, dns.lookup, crypto',0],['v8','V8 helper threads','garbage collection, compiling',0],['worker','Worker thread','own V8 + own event loop',1]];
+let o=grpx(gx,4,gw,332,'One Node.js process',on('proc'));
+rows.forEach(([id,t,sub,js],i)=>{let b=box(rx,40+i*74,rw,60,t,sub,on(id),id==='worker'?'worker':null);if(js)b=jsTint(b,on(id));if(id==='worker')b=dashed(b);o+=b});
+const sw=Math.min(gw,320),sx=Math.floor((w-sw)/2);
+o+=box(sx,364,sw,54,'OS scheduler','',on('sched'));
+o+=path(`M${w/2} 418V454`,!!act.sc);
+let sq='';for(let i=0;i<4;i++)sq+=cell(sx+12+i*30,488,24,24,null,on('cores')?'on':'frame');
+o+=box(sx,454,sw,70,'CPU cores','',on('cores'),null,sq);
+return {o,h:534,alt:`Threads, step ${s+1}.`};
+}
+
+function sceneTcp(w,s){
+const keys=stepKeys('tcp-socket',s),on=k=>keys.includes(k),act=flowOf('tcp-socket',s);
+const bwid=Math.min(w-36,520),bx=Math.floor((w-bwid)/2),ax=bx+bwid-40,lab=(y,t)=>T(ax-10,y,t,'lbl','end');
+const pa=(id,d,r)=>path(act[id]==='r'?r:d,!!act[id]);
+const cells=(rx,ry,ls)=>ls.map((l,i)=>l!=null?cell(rx+i*26,ry,22,20,'accent')+cellT(rx+i*26+11,ry+14,l):cell(rx+i*26,ry,22,20)).join('');
+const rl=s===4?['G','E','T','…']:[null,null,null,null],sl=s===6?['H','T','T','P']:[null,null,null,null];
+let o='';
+o+=box(bx,4,bwid,54,'Browser','client :51000',on('browser'));
+o+=pa('sy',`M${ax} 58V132`,`M${ax} 132V58`)+lab(80,'SYN');
+o+=grp(bx-10,96,bwid+20,434,'Server operating system');
+o+=box(bx,132,bwid,54,'Listening socket',':3000 · fd 21',on('listen'));
+o+=pa('hd',`M${ax} 186V222`,`M${ax} 222V186`)+lab(208,'handshake done');
+o+=box(bx,222,bwid,44,'Accept queue','',on('accept'));
+o+=pa('ac',`M${ax} 266V302`,`M${ax} 302V266`)+lab(288,'accept()');
+const inner=box(bx+12,354,bwid-24,56,'Receive buffer','',on('recv'),'recv',cells(bx+24,384,rl))+box(bx+12,416,bwid-24,56,'Send buffer','',on('send'),'send',cells(bx+24,446,sl));
+o+=box(bx,302,bwid,214,'Connected socket','fd 23 · client:51000 ↔ server:3000',on('conn'),'conn',inner);
+o+=pa('rw',`M${ax} 516V566`,`M${ax} 566V516`)+lab(550,'read / write');
+o+=box(bx,566,bwid,64,'Node.js process','net.Socket for fd 23',on('node'),'node');
+return {o,h:640,alt:`TCP socket, step ${s+1}.`};
+}
+
+function sceneEpoll(w,s){
+const keys=stepKeys('epoll',s),on=k=>keys.includes(k),act=flowOf('epoll',s);
+const bwid=Math.min(w-24,600),bx=Math.floor((w-bwid)/2);
+const CALL=['epoll_create1()','epoll_ctl(ADD, fd, EPOLLIN)','epoll_wait(…, timeout)','sleeping in epoll_wait','returned: fd 23 readable','read(23, buf)'][s];
+const il=s>=1?['fd 21','fd 23','fd 31']:[],rl=s>=3?['fd 23']:[];
+const cw2=Math.floor((bwid-24-16)/2),x1=bx+12,x2=x1+cw2+16;
+const lst=(x,a)=>a.length?a.map((t,i)=>T(x+12,184+i*18,t,'sm')).join(''):T(x+12,184,'empty','sm');
+let o='';
+o+=box(bx,4,bwid,64,'libuv · event loop thread',CALL,on('uv'),'uv');
+o+=path(`M${bx+28} 68V104`,false);
+o+=grp(bx,104,bwid,150,'Linux kernel · epoll instance');
+o+=box(x1,140,cw2,100,'Interest list','',on('il'),'il',lst(x1,il));
+o+=box(x2,140,cw2,100,'Ready list','',on('rl'),'rl',lst(x2,rl));
+const b3=Math.floor((bwid-20)/3),st=['empty',s>=3?'G E T …':'empty','empty'];
+['fd 21','fd 23','fd 31'].forEach((t,i)=>{o+=box(bx+i*(b3+10),290,b3,54,t,st[i],on(i===1?'s23':'s'+i))});
+if(s>=3){const x23=bx+(b3+10)+b3/2,xr=x2+cw2/2;o+=path(`M${x23} 290V266H${xr}V240`,!!act.rd)}
+return {o,h:354,alt:`epoll, step ${s+1}.`};
+}
+
+function sceneBuffers(w,s){
+const keys=stepKeys('buffers',s),on=k=>keys.includes(k),act=flowOf('buffers',s);
+const bw=Math.min(w-48,560),L=Math.floor((w-bw-34)/2),R=L+bw,lane=R+22,ax=L+28,stall=s===2;
+const FREE=[40,40,0,48,48,48][s],SF=s===5?8:56;
+const gauge=(x,y,gw,free,warn)=>{const cw=Math.floor((gw-28)/8),f=8-free/8;let r='';for(let i=0;i<8;i++)r+=cell(x+i*(cw+4),y,cw,24,i<f?(warn?'warn':'accent'):null);return r};
+let o='',snd=box(L,4,bw,44,'Browser · sender','',on('sender'));
+if(stall)snd=`<g class="stl">${snd}</g>`+T(R-12,31,'waiting','lbl stallL','end');
+o+=snd;
+o+=path(`M${ax} 48V92`,!!act.net)+T(ax+10,76,'Network','lbl');
+o+=dArrow(`M${R} 140H${lane}V26H${R}`)+T(R-8,72,`window: ${FREE} free`,'lbl','end');
+o+=box(L,92,bw,96,'Receive buffer · fd 23','',stall?'warn':on('recv'),'recv',gauge(L+12,126,bw-24,FREE,stall)+(stall?T(L+12,174,'full · window 0','lbl stallL'):T(L+12,174,`window: ${FREE} KB free`,'sm')));
+o+=path(`M${ax} 188V232`,!!act.rd)+T(ax+10,214,'read()','lbl');
+o+=box(L,232,bw,44,'Node read()','',on('read'),'read');
+o+=path(`M${ax} 276V316`,!!act.st);
+o+=box(L,316,bw,64,'Your stream · req','',on('stream'),'stream');
+o+=box(L,428,bw,44,'res.write()','',on('wr'),'wr');
+o+=path(`M${ax} 472V516`,!!act.ws);
+o+=box(L,516,bw,96,'Send buffer · fd 23','',on('send'),'send',gauge(L+12,550,bw-24,SF,false)+T(L+12,598,`window: ${SF} KB free`,'sm'));
+o+=path(`M${ax} 612V656`,!!act.sr);
+o+=box(L,656,bw,44,'Browser · reader','',on('reader'));
+return {o,h:710,stall,alt:stall?'The receive buffer is full: the sender waits.':`Socket buffers, step ${s+1}.`};
+}
+
+/* ---------- Java (Spring Boot) and Python (uvicorn + FastAPI) stacks ---------- */
+// code lines for the Java / Python listings: // and # comments are muted; blank lines keep their height
+const jvLine=(l,cls)=>{const m=l.match(/^(.*?)(\s*(?:\/\/|#).*)$/),c=m?m[1]:l,cm=m?m[2]:'';return `<div class="${cls}">${esc(c||' ')}${cm?`<span class="cm">${esc(cm)}</span>`:''}</div>`};
+const stackCode=(anchor,title,lines,hl)=>({aria:title,anchor:{frame:`.bx[data-box="${anchor}"]>rect`,tag:'.tg.t-code .pill'},maxW:940,sticky:true,render:s=>{const h=hl[s]||[];return `<div class="ecode"><h4>${esc(title)}</h4><div class="mono">${lines.map((l,i)=>jvLine(l,`ln${h.includes(i)?' hl':''}`)).join('')}</div><p class="note">Simplified, best-effort sketch.</p></div>`}});
+
+/* ---------- wire levels for Java and Python: the Node 'wire' level with a few substitutions ---------- */
+function wireSteps(o){
+const S=WSTEPS.map(t=>({...t}));
+const sw=(i,a,b)=>{if(!S[i].b.includes(a))throw new Error('wire substitution '+i);S[i].b=S[i].b.replace(a,b)};
+sw(1,'a library inside your process (OpenSSL, which ships with Node)',o.tls);
+S[2].b=o.write;
+sw(9,'the same "wake me up" trick Node uses','the same "wake me up" trick your server uses');
+sw(10,'exactly the bytes Node wrote',o.bytes);
+return S;
+}
+const WIRE_J=wireSteps({tls:'a library inside your process (JSSE, built into the JDK)',bytes:'exactly the bytes Tomcat wrote',write:`Tomcat's worker thread writes through a NIO SocketChannel, which makes one system call: write(). At that instant your CPU switches from user mode, where your process can only touch its own memory, to kernel mode. The host copies your bytes into its own buffer (on Linux, an sk_buff); from here they're out of your hands.`});
+const WIRE_P=wireSteps({tls:`a library inside your process (Python's ssl module, which wraps OpenSSL)`,bytes:'exactly the bytes uvicorn wrote',write:`Uvicorn writes through its asyncio transport, which makes one system call: send(). At that instant your CPU switches from user mode, where your process can only touch its own memory, to kernel mode. The host copies your bytes into its own buffer (on Linux, an sk_buff); from here they're out of your hands.`});
+const KERNEL=HANDOFF.slice(3);
+const HAND_J=String.raw`// your process (layers 7–5)
+out.write(bytes)                 // Tomcat's response buffer
+  → SocketChannel.write(buf)     // java.nio
+    → write(fd, data, len)       // system call: user → kernel mode`.split('\n').concat(KERNEL);
+const HAND_P=String.raw`# your process (layers 7–5)
+transport.write(data)            # asyncio / uvloop transport
+  → sock.send(data)              # non-blocking socket
+    → send(fd, data, len)        # system call: user → kernel mode`.split('\n').concat(KERNEL);
+const stackHandoff=lines=>()=>{let first=true;
+const rows=lines.map(l=>{if(l.startsWith('// ')||l.startsWith('# '))return `<div class="ln sec">${esc(l)}</div>`;const h=first;first=false;return jvLine(l,`ln${h?' hl':''}`)}).join('');
+return `<div class="wcode"><h4>How the handoff is written</h4><div class="mono">${rows}</div><p class="note">Simplified, best-effort sketch.</p></div>`};
+function mkWire(id,stack,parent,S,lines){
+LEVELS[id]={stack,title:'On the wire',crumb:'≋ On the wire',parent,overlay:true,accent:'wire',boxes:{hband:{code:1}},side:s=>s<7?'Leaving the server':"At the browser's machine",steps:S.map(t=>[t.k||[],t.h,t.b]),cards:[['Back to the whole flow',LEVELS[parent].title,parent]]};
+SCENES[id]=(w,s,ctx)=>({html:wireView(s,ctx,S)});
+CODE[id]={aria:'How the handoff is written',anchor:{frame:'#diagram .pay',tag:'#diagram .ab[data-act="code"] .pv'},maxW:660,align:'start',render:stackHandoff(lines)};
+}
+const wireSay=(sub)=>SAY.wire.map(c=>JSON.parse(JSON.stringify(c).replaceAll('socket.write',sub)));
+
+/* ---------- shared scene helpers for the new stacks ---------- */
+const flowPaths=(act,list)=>{let a='',b='';list.forEach(([id,f,r])=>{const on=act[id],p=path(on==='r'?(r||f):f,!!on);if(on)b+=p;else a+=p});return a+b};
+const onOf=keys=>k=>keys.includes(k)||keys.includes('all');
+// a dotted group that carries tags (look / code) in its top-right corner
+function grpBox(x,y,w,h,label,on,id){
+const d=boxesOf(current)[id]||{},att=d.look&&d.look!=='soon'?` data-look="${d.look}"`:'';
+return `<g class="bx" data-box="${id}"${att}><rect class="grp" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"${on?' style="stroke:var(--accent);stroke-width:2;stroke-dasharray:none"':''}/>${T(x+12,y+22,label,'lbl')}${tagsFor(x,y,w,56,id,label)}</g>`;
+}
+// narrow layout: one column, arrows between neighbours. items: {id,t,sub,h,bid,arrow,pre,gs,ge,gap,tint}
+function colStack(w,act,items,on,glabel){
+const bx=24,bw=w-48,cx=Math.round(w/2),P={};let bottom=4,pb=4,gs=null,ge=null,bo='',ar='',lb='';
+items.forEach((it,i)=>{
+const ty=bottom+(i?(it.gap||30):0)+(it.pre?16:0);
+if(it.gs)gs=ty-34;
+if(it.arrow){const a=act[it.arrow];ar+=path(a==='r'?`M${cx} ${ty}V${pb}`:`M${cx} ${pb}V${ty}`,!!a)}
+if(it.pre)lb+=T(bx,ty-8,it.pre,'lbl');
+let b=box(bx,ty,bw,it.h,it.t,it.sub||'',on(it.id),it.bid);
+if(it.tint)b=jsTint(b,on(it.id));
+bo+=b;P[it.id]=[bx,ty,bw,it.h];pb=ty+it.h;bottom=pb;
+if(it.ge){ge=pb+14;bottom=ge}
+});
+const g=gs!=null?`<rect class="grp" x="6" y="${gs}" width="${w-12}" height="${ge-gs}" rx="10"/>`+T(18,gs+22,glabel,'lbl'):'';
+return {o:g+lb+ar+bo,h:bottom+10,P};
+}
+
+/* ---------- Java: Inside Spring Boot ---------- */
+function sceneJava(w,s){
+const keys=stepKeys('java',s),on=onOf(keys),act=flowOf('java',s);
+const alt=`Spring Boot, step ${s+1}.`;
+if(w>=560){
+const m=46,gap=24,half=Math.floor((w-2*m-gap)/2),x1=m,x2=m+half+gap,half2=Math.floor((w-60-24)/2),ox2=30+half2+24,my=514+36;
+let o=box(30,4,w-60,54,'Browser','',on('browser'))+grp(30,80,w-60,398,'JVM process');
+o+=flowPaths(act,[['net',`M30 31H14V${my}H30`,`M30 ${my}H14V31H30`],['sa','M38 514V152H'+m],['ap',`M${x1+half} 152H${x2}`],['pw',`M${x2+half/2} 188V212`],['wh',`M${x1+half/2} 284V308`],['hd',`M${x1+half} 344H${x2}`,`M${x2} 344H${x1+half}`],['dc',`M${x2+half/2} 380V404`,`M${x2+half/2} 404V380`],['cf',`M${w-m} 433H${w-38}V514`],['hs',`M${m} 344H38V514`]]);
+o+=box(x1,116,half,72,'Acceptor thread','',on('acceptor'));
+o+=box(x2,116,half,72,'Poller','NIO Selector',on('poller'),'poller');
+o+=box(m,212,w-2*m,72,'Tomcat worker pool','up to 200',on('pool'),'pool');
+o+=box(x1,308,half,72,'Tomcat HTTP','Coyote',on('http'),'http');
+o+=box(x2,308,half,72,'DispatcherServlet','',on('disp'),'disp');
+o+=jsTint(box(m,404,w-2*m,58,'Your controller','',on('ctrl'),'ctrl'),on('ctrl'));
+o+=T(46,500,'Operating system','lbl');
+o+=box(30,514,half2,72,'TCP socket',':8080',on('socket'),'socket');
+o+=box(ox2,514,half2,72,'Filesystem','greeting.txt',on('disk'));
+return {o,h:596,alt};
+}
+const it=[{id:'browser',t:'Browser',h:50},
+{id:'socket',t:'TCP socket',sub:':8080',h:72,bid:'socket',arrow:'net',pre:'Operating system',gap:34},
+{id:'acceptor',t:'Acceptor thread',h:50,arrow:'sa',gs:1,gap:44},
+{id:'poller',t:'Poller',sub:'NIO Selector',h:72,bid:'poller',arrow:'ap'},
+{id:'pool',t:'Tomcat worker pool',sub:'up to 200',h:72,bid:'pool',arrow:'pw'},
+{id:'http',t:'Tomcat HTTP',sub:'Coyote',h:72,bid:'http',arrow:'wh'},
+{id:'disp',t:'DispatcherServlet',h:58,bid:'disp',arrow:'hd'},
+{id:'ctrl',t:'Your controller',h:58,bid:'ctrl',arrow:'dc',tint:1,ge:1},
+{id:'disk',t:'Filesystem',sub:'greeting.txt',h:54,arrow:'cf',pre:'Operating system',gap:44}];
+const r=colStack(w,act,it,on,'JVM process'),P=r.P,hm=P.http[1]+36,sm=P.socket[1]+36;
+const hs=act.hs;
+return {o:r.o+path(`M24 ${hm}H14V${sm}H24`,!!hs),h:r.h,alt};
+}
+
+/* ---------- vertical chains: Tomcat HTTP and Spring MVC, ASGI and FastAPI ---------- */
+function sceneChain(L,w,s,rows,labels){
+const keys=stepKeys(L,s),on=k=>keys.includes(k),act=flowOf(L,s),Hh=56,gp=34,c=w/2,Y=rows.map((r,i)=>8+i*(Hh+gp));
+let o='';
+for(let i=0;i<rows.length-1;i++){o+=path(`M${c} ${Y[i]+Hh}V${Y[i+1]}`,!!act['c'+i]);if(labels[i])o+=T(c+12,Y[i]+Hh+21,labels[i],'lbl')}
+rows.forEach(([t,id],i)=>{o+=box(16,Y[i],w-32,Hh,t,'',on(id),id)});
+return {o,h:Y[rows.length-1]+Hh+8,alt:`${LEVELS[L].title}, step ${s+1}.`};
+}
+const sceneJavaHttp=(w,s)=>sceneChain('java-http',w,s,[['Wire bytes · in','in'],['Http11Processor (Coyote)','proc'],['HttpServletRequest / Response','reqres'],['Filter chain','filters'],['DispatcherServlet → HandlerMapping','disp'],['Your @GetMapping method','method'],['HttpMessageConverter','conv'],['Wire bytes · out','out']],['bytes','objects','request','','handler','return value','bytes']);
+const scenePyAsgi=(w,s)=>sceneChain('py-asgi',w,s,[['Wire bytes · in','in'],['httptools parser','parser'],['ASGI scope · dict','scope'],['Starlette middleware','mw'],['Router + Pydantic','router'],['Your endpoint','endpoint'],['Response','resp'],['send() → bytes · out','out']],['bytes','scope','request','','arguments','return value','messages']);
+
+/* ---------- Java: Thread per request ---------- */
+function sceneJavaPool(w,s){
+const keys=stepKeys('java-pool',s),on=k=>keys.includes(k),act=flowOf('java-pool',s),nar=w<560,stall=s===4;
+const LS=[['idle','idle','idle','idle','idle'],['A: waiting on disk','B: waiting on DB','C: running','idle','idle'],['A: waiting on disk','B: waiting on DB','C: running line by line','idle','idle'],['waiting on slow service','waiting on slow service','waiting on slow service','waiting on slow service','busy'],['all busy','all busy','all busy','all busy','all busy'],['running','idle','running','idle','idle']][s];
+const NM=['exec-1','exec-2','exec-3','exec-4','… exec-200'],ID=['exec1','exec2','exec3','exec4','exec200'];
+const x0=16,lw=nar?w-32:Math.round((w-32)*.62),rx0=x0+lw+56,rw=w-16-rx0;
+let o=box(x0,4,lw,44,'Poller','',false);
+o+=path(`M${x0+28} 48V84`,!!act.pq)+path(`M${x0+28} 160V196`,false);
+let q='';for(let i=0;i<5;i++)q+=cell(x0+12+i*40,84+32,34,26,stall?'accent':null);
+o+=box(x0,84,lw,76,stall?'':'Waiting for a thread','',stall?'warn':false,'queue',q+(stall?T(x0+12,106,'Waiting for a thread','stallL'):''));
+o+=grpBox(x0,196,lw,254,'Tomcat worker pool · max 200',on('pool'),'pool');
+let ln='';
+for(let i=0;i<5;i++){const y=252+i*38;ln+=`<rect class="${on(ID[i])?'on':'frame'}" x="${x0+12}" y="${y}" width="${lw-24}" height="32" rx="5"/>`+T(x0+24,y+21,NM[i])+T(x0+(i===4?112:90),y+21,LS[i],LS[i]==='idle'?'sm':'')}
+o+=stall?`<g class="stl">${ln}</g>`:ln;
+if(!nar){
+const lx=x0+lw-12;
+o+=path(`M${lx} 268H${rx0}`,!!act.f1)+path(`M${lx} 306H${rx0}`,!!act.f2);
+o+=box(rx0,246,rw,44,'Filesystem','',on('disk'))+box(rx0,296,rw,44,'Database','',on('db'));
+return {o,h:460,stall,alt:stall?'All worker threads are busy, so new requests wait in the queue.':`Thread per request, step ${s+1}.`};
+}
+const hw=Math.floor((lw-12)/2);
+o+=path(`M${x0+hw/2} 450V490`,!!act.f1)+path(`M${x0+hw+12+hw/2} 450V490`,!!act.f2);
+o+=box(x0,490,hw,44,'Filesystem','',on('disk'))+box(x0+hw+12,490,hw,44,'Database','',on('db'));
+return {o,h:544,stall,alt:stall?'All worker threads are busy, so new requests wait in the queue.':`Thread per request, step ${s+1}.`};
+}
+
+/* ---------- Java: NIO Poller ---------- */
+function sceneJavaPoller(w,s){
+const keys=stepKeys('java-poller',s),on=k=>keys.includes(k),act=flowOf('java-poller',s),nar=w<560;
+const il=s>=1?['conn 1','conn 2','conn 3']:['conn 1','conn 2'],rl=s===3?['conn 2']:[];
+const lst=(x,y,a)=>a.length?a.map((t,i)=>T(x+12,y+46+i*18,t,'sm')).join(''):T(x+12,y+46,'empty','sm');
+let o='';
+if(!nar){
+const x0=16,lw=Math.min(300,Math.round((w-32)*.46)),gx=x0+lw+110,gw=w-16-gx,mx=x0+lw+55;
+o+=flowPaths(act,[['an',`M${x0+30} 66V112`],['reg',`M${x0+lw} 130H${gx+12}`],['rdy',`M${gx+12} 240H${mx}V160H${x0+lw}`],['ho',`M${x0+30} 184V268`],['kg',`M${x0+lw-30} 268V184`]]);
+o+=T(x0+42,94,'new connection','lbl')+T(x0+lw+8,122,'register','lbl')+T(x0+lw+8,176,'ready','lbl')+T(x0+42,222,'hand over','lbl')+T(x0+lw-42,250,'keep-alive: give back','lbl','end');
+o+=box(x0,8,lw,58,'Acceptor thread','',on('acceptor'));
+o+=box(x0,112,lw,72,'Poller thread','Selector',on('poller'),'poller');
+o+=box(x0,268,lw,54,'Worker pool','',on('pool'));
+o+=grpx(gx,60,gw,224,'Linux kernel · epoll',on('epoll'));
+o+=box(gx+12,96,gw-24,96,'Interest list','',on('il'),null,lst(gx+12,96,il));
+o+=box(gx+12,206,gw-24,64,'Ready list','',on('rl'),null,lst(gx+12,206,rl));
+return {o,h:332,alt:`NIO Poller, step ${s+1}.`};
+}
+const bx=30,bw=w-60;
+o+=flowPaths(act,[['an',`M${bx+30} 54V90`],['ho',`M${bx+30} 162V250`],['kg',`M${bx+bw-30} 250V162`],['reg',`M${bx} 126H12V420H${bx+12}`],['rdy',`M${bx+bw-12} 511H${w-12}V140H${bx+bw}`]]);
+o+=T(bx+42,76,'new connection','lbl')+T(bx+42,210,'hand over','lbl')+T(bx+bw-42,200,'keep-alive:','lbl','end')+T(bx+bw-42,214,'give back','lbl','end')+vtxt(26,273,'register')+vtxt(w-16,325,'ready');
+o+=box(bx,4,bw,50,'Acceptor thread','',on('acceptor'));
+o+=box(bx,90,bw,72,'Poller thread','Selector',on('poller'),'poller');
+o+=box(bx,250,bw,50,'Worker pool','',on('pool'));
+o+=grpx(bx,340,bw,216,'Linux kernel · epoll',on('epoll'));
+o+=box(bx+12,374,bw-24,92,'Interest list','',on('il'),null,lst(bx+12,374,il));
+o+=box(bx+12,480,bw-24,62,'Ready list','',on('rl'),null,lst(bx+12,480,rl));
+return {o,h:566,alt:`NIO Poller, step ${s+1}.`};
+}
+
+/* ---------- Java: JVM threads ---------- */
+function sceneJavaThreads(w,s){
+const keys=stepKeys('java-threads',s),on=k=>keys.includes(k),act=flowOf('java-threads',s),nar=w<560;
+const gx=nar?6:30,gw=w-2*gx,lx=gx+12,lw=gw-24;
+const MNT=[[0,0],[1,2],[3,2],[4,5],[1,2]][s],BLK=[[],[],[1],[],[]][s];
+const sub1='one OS thread each · ~1 MB stack reserved',tight=sub1.length*7.2+24>lw,ph=56+(tight?16:0);
+const py=36,vy=py+ph+14,vh=96,cy=vy+vh+28,ch=84,hy=cy+ch+14,gb=hy+52+12;
+let o=grpx(gx,4,gw,gb-4,'JVM process',false);
+o+=box(lx,py,lw,ph,'Platform threads','',on('platform'),null,(tight?sub1.split(' · '):[sub1]).map((x,i)=>T(lx+12,py+41+i*16,x,'sm')).join(''));
+const cw=nar?26:30;let chips='';
+for(let i=1;i<=6;i++){const mounted=MNT.includes(i),blk=BLK.includes(i),cx=lx+12+(i-1)*(cw+6);chips+=`<rect class="${mounted?'on':'frame'}" x="${cx}" y="${vy+52}" width="${cw}" height="24" rx="4"${blk?' stroke-dasharray="3 3" style="opacity:.55"':''}/><text x="${cx+cw/2}" y="${vy+69}" text-anchor="middle">v${i}</text>`}
+o+=box(lx,vy,lw,vh,'Virtual threads','',on('virtual'),'virtual',T(lx+12,vy+41,'scheduled by the JVM','sm')+chips);
+o+=path(`M${lx+40} ${vy+vh}V${cy}`,!!act.vc);
+const kw=nar?126:150;let cc='';
+for(let i=0;i<2;i++){const cx=lx+12+i*(kw+8),v=MNT[i];cc+=`<rect class="${v?'on':'frame'}" x="${cx}" y="${cy+50}" width="${kw}" height="24" rx="4"/><text x="${cx+8}" y="${cy+67}">carrier ${i+1} · ${v?'v'+v:'idle'}</text>`}
+o+=box(lx,cy,lw,ch,'Carrier threads','',on('carrier'),null,T(lx+12,cy+41,'ForkJoinPool · about one per core','sm')+cc);
+o+=box(lx,hy,lw,52,'JVM helper threads','',on('helper'),null,T(lx+12,hy+41,'GC · JIT compiler','sm'));
+const sw=Math.min(gw,320),sx=Math.floor((w-sw)/2),sy=gb+34,cry=sy+44+36;
+o+=path(`M${w/2} ${gb}V${sy}`,!!act.gs)+box(sx,sy,sw,44,'OS scheduler','',false);
+o+=path(`M${w/2} ${sy+44}V${cry}`,!!act.sc);
+let sq='';for(let i=0;i<4;i++)sq+=cell(sx+12+i*30,cry+34,24,24,null,'frame');
+o+=box(sx,cry,sw,70,'CPU cores','',false,null,sq);
+return {o,h:cry+80,alt:`JVM threads, step ${s+1}.`};
+}
+
+/* ---------- Python: Inside uvicorn + FastAPI ---------- */
+function scenePy(w,s){
+const keys=stepKeys('py',s),on=onOf(keys),act=flowOf('py',s),alt=`uvicorn and FastAPI, step ${s+1}.`;
+if(w>=560){
+const m=46,gap=24,half=Math.floor((w-2*m-gap)/2),x1=m,x2=m+half+gap,half2=Math.floor((w-60-24)/2),ox2=30+half2+24,my=432+36;
+let o=box(30,4,w-60,54,'Browser','',on('browser'))+grp(30,80,w-60,316,'uvicorn process');
+o+=flowPaths(act,[['net',`M30 31H14V${my}H30`,`M30 ${my}H14V31H30`],['ls',`M38 432V152H${m}`,`M${m} 152H38V432`],['lp',`M${x1+half/2} 188V212`],['pa',`M${x1+half} 248H${x2}`,`M${x2} 248H${x1+half}`],['ae',`M${x2+half/2} 284V296H${x1+half/2}V308`,`M${x1+half/2} 308V296H${x2+half/2}V284`],['ep',`M${x1+half} 344H${x2}`,`M${x2} 344H${x1+half}`],['pf',`M${x2+half/2} 380V432`]]);
+o+=box(m,116,w-2*m,72,'Event loop','asyncio / uvloop',on('loop'),'loop');
+o+=box(x1,212,half,72,'HTTP parser','httptools',on('parser'),'parser');
+o+=box(x2,212,half,72,'ASGI app','FastAPI',on('app'),'app');
+o+=jsTint(box(x1,308,half,72,'Your endpoint','',on('endpoint'),'endpoint'),on('endpoint'));
+o+=box(x2,308,half,72,'Thread pool','anyio, 40',on('pool'),'pool');
+o+=T(46,418,'Operating system','lbl');
+o+=box(30,432,half2,72,'TCP socket',':8000',on('socket'),'socket');
+o+=box(ox2,432,half2,72,'Filesystem','greeting.txt',on('disk'));
+return {o,h:514,alt};
+}
+const it=[{id:'browser',t:'Browser',h:50},
+{id:'socket',t:'TCP socket',sub:':8000',h:72,bid:'socket',arrow:'net',pre:'Operating system',gap:34},
+{id:'loop',t:'Event loop',sub:'asyncio / uvloop',h:72,bid:'loop',arrow:'ls',gs:1,gap:44},
+{id:'parser',t:'HTTP parser',sub:'httptools',h:72,bid:'parser',arrow:'lp'},
+{id:'app',t:'ASGI app',sub:'FastAPI',h:72,bid:'app',arrow:'pa'},
+{id:'endpoint',t:'Your endpoint',h:58,bid:'endpoint',arrow:'ae',tint:1},
+{id:'pool',t:'Thread pool',sub:'anyio, 40',h:72,bid:'pool',arrow:'ep',ge:1},
+{id:'disk',t:'Filesystem',sub:'greeting.txt',h:54,arrow:'pf',pre:'Operating system',gap:44}];
+const r=colStack(w,act,it,on,'uvicorn process');
+return {o:r.o,h:r.h,alt};
+}
+
+/* ---------- Python: asyncio event loop ---------- */
+function scenePyLoop(w,s){
+const keys=stepKeys('py-loop',s),on=k=>keys.includes(k),act=flowOf('py-loop',s),stall=s===4,nar=w<560;
+const QI=[['task A','task B'],[],[],['task A'],[],[]][s];
+const AS=['running','suspended at await','suspended at await','ready','','suspended at await'][s],BS=['ready','suspended at await','suspended at await','suspended at await','waiting','suspended at await'][s];
+const SEL=s===2?'waiting for I/O':s===3?'event: readable':'',TIM=s===2?'sets the timeout':'';
+const LSUB=s===5?'uvloop · built on libuv':'asyncio / uvloop';
+const qlines=(x,y)=>QI.length?QI.map((t,i)=>T(x+12,y+44+i*18,t,'sm')).join(''):T(x+12,y+44,'empty','sm');
+const wt=(x,y,w2,h)=>stall?T(x+w2-12,y+h-10,'waiting','lbl','end'):'';
+const dim=b=>stall?`<g class="stl">${b}</g>`:b;
+const tA=(x,y,w2)=>stall?box(x,y,w2,72,'Task A · GET /hello','','warn','taskA',T(x+12,y+41,'CPU loop, no await','stallL')):box(x,y,w2,72,'Task A · GET /hello',AS,on('taskA'),'taskA');
+let o='';
+if(!nar){
+const cw=Math.floor((w-32-80)/3),c1=16,c2=c1+cw+40,c3=c2+cw+40,half=Math.floor((w-32-24)/2),yb=250;
+o+=flowPaths(act,[['sel',`M${c2+cw/2} 58V100`],['tm',`M${c3} 148H${c2+cw}`],['rdy',`M${c2} 148H${c1+cw}`],['qa',`M${c1+cw/2} 196V${yb}`]])+path(`M${c1+cw/2} 100V58`,false);
+o+=dim(box(c1,4,w-32,54,'Event loop thread',LSUB,on('loopT'))+box(c1,100,cw,96,'Ready queue','',on('queue'),null,qlines(c1,100))+box(c2,100,cw,96,'Selector · epoll',SEL,on('sel'))+box(c3,100,cw,96,'Timers',TIM,on('timers')));
+o+=tA(c1,yb,half)+dim(box(c1+half+24,yb,half,72,'Task B · GET /users',BS,on('taskB')));
+if(stall)o+=wt(c1,4,w-32,54)+wt(c1,100,cw,96)+wt(c2,100,cw,96)+wt(c3,100,cw,96)+wt(c1+half+24,yb,half,72);
+return {o,h:332,stall,alt:stall?'Task A runs a CPU loop with no await, so the loop cannot switch and every other task waits.':`asyncio event loop, step ${s+1}.`};
+}
+const x=16,bw=w-32;let y=4;const Y={};
+const pl=(id,h,gap)=>{y+=gap;Y[id]=y;y+=h;return Y[id]};
+pl('loopT',54,0);pl('queue',82,30);pl('sel',58,30);pl('timers',58,30);pl('A',72,34);pl('B',72,16);
+const mid=(id,h)=>Y[id]+h/2;
+o+=flowPaths(act,[['rdy',`M${w/2} ${Y.sel}V${Y.queue+82}`],['tm',`M${w/2} ${Y.timers}V${Y.sel+58}`],['sel',`M${x} ${Y.loopT+27}H8V${mid('sel',58)}H${x}`],['qa',`M${x+bw} ${mid('queue',82)}H${w-8}V${mid('A',72)}H${x+bw}`]])+path(`M${w/2} ${Y.queue}V${Y.loopT+54}`,false);
+o+=dim(box(x,Y.loopT,bw,54,'Event loop thread',LSUB,on('loopT'))+box(x,Y.queue,bw,82,'Ready queue','',on('queue'),null,qlines(x,Y.queue))+box(x,Y.sel,bw,58,'Selector · epoll',SEL,on('sel'))+box(x,Y.timers,bw,58,'Timers',TIM,on('timers')));
+o+=tA(x,Y.A,bw)+dim(box(x,Y.B,bw,72,'Task B · GET /users',BS,on('taskB')));
+if(stall)o+=wt(x,Y.loopT,bw,54)+wt(x,Y.queue,bw,82)+wt(x,Y.sel,bw,58)+wt(x,Y.timers,bw,58)+wt(x,Y.B,bw,72);
+return {o,h:Y.B+72+10,stall,alt:stall?'Task A runs a CPU loop with no await, so the loop cannot switch and every other task waits.':`asyncio event loop, step ${s+1}.`};
+}
+
+/* ---------- Python: threads, the GIL and workers ---------- */
+function scenePyThreads(w,s){
+const keys=stepKeys('py-threads',s),on=onOf(keys),act=flowOf('py-threads',s),nar=w<560;
+const gilAt=s===1||s===2?'tp':'loopT',grey=s===2;
+const GH=216;
+const chip=(x,y)=>`<rect class="on" x="${x}" y="${y}" width="48" height="24" rx="12" style="fill:var(--accent);${on('gil')?'stroke:var(--fg);stroke-width:3':''}"/><text x="${x+24}" y="${y+16}" text-anchor="middle" style="fill:var(--accent-ink)">GIL</text>`;
+const procs=(x,y,gw)=>{const bw=Math.floor((gw-32)/2);let r='';for(let i=0;i<4;i++)r+=box(x+12+(i%2)*(bw+8),y+40+Math.floor(i/2)*66,bw,58,'loop + GIL','',on('workers'));return r};
+const leftGroup=(x,y,gw)=>{
+const lw2=gw-24,lx=x+12;
+let r=grpx(x,y,gw,GH,'uvicorn worker process',on('proc'));
+const lb=box(lx,y+40,lw2,66,'Event loop thread','',on('loopT'),null,T(lx+12,y+81,'your async code','sm'));
+r+=grey?`<g class="stl">${lb}</g>`+T(lx+12,y+40+58,'waiting for the GIL','lbl'):lb;
+r+=box(lx,y+118,lw2,84,'anyio thread pool · 40','',on('tp'),'tp',T(lx+12,y+118+41,'def endpoints, to_thread','sm'));
+r+=chip(lx+lw2-58,gilAt==='loopT'?y+48:y+126);
+return r;
+};
+const rev=(x,y0,y1)=>[`M${x} ${y0}V${y1}`,`M${x} ${y1}V${y0}`];
+let o='';
+if(!nar){
+const avail=w-32,lw=Math.round(avail*.55),gw=avail-lw-16,x0=16,rx=x0+lw+16,y0=4,sy=y0+GH+40;
+o+=leftGroup(x0,y0,lw)+grpx(rx,y0,gw,GH,'uvicorn --workers 4',on('workers'))+procs(rx,y0,gw);
+o+=flowPaths(act,[['ws',...rev(x0+lw/2,y0+GH,sy)]])+flowPaths(act,[['ws',...rev(rx+gw/2,y0+GH,sy)]]);
+o+=box(x0,sy,w-32,54,'OS · shared listening socket',':8000',on('sock'));
+return {o,h:sy+64,alt:`Threads and the GIL, step ${s+1}.`};
+}
+const x0=16,gw=w-32,sy=4+GH+40,ry=sy+54+40;
+o+=leftGroup(x0,4,gw);
+o+=flowPaths(act,[['ws',...rev(w/2,4+GH,sy)]]);
+o+=box(x0,sy,gw,54,'OS · shared listening socket',':8000',on('sock'));
+o+=flowPaths(act,[['ws',`M${w/2} ${ry}V${sy+54}`,`M${w/2} ${sy+54}V${ry}`]]);
+o+=grpx(x0,ry,gw,178,'uvicorn --workers 4',on('workers'))+procs(x0,ry,gw);
+return {o,h:ry+188,alt:`Threads and the GIL, step ${s+1}.`};
+}
+
+/* ---------- Java and Python content ---------- */
+LEVELS["java"]={stack:"java",title:"Inside Spring Boot",crumb:"Inside Spring Boot",parent:null,boxes:{"poller": {"look": "java-poller"}, "pool": {"look": "java-pool"}, "http": {"look": "java-http"}, "disp": {"look": "java-http"}, "ctrl": {"code": 1}, "socket": {"wire": "java-wire"}},steps:[[["browser"], "Same order, different staff plan", "Same diner, same order for /hello, different restaurant. Spring Boot runs on an embedded Tomcat, which staffs the floor differently: a host, a doorman who watches the tables, and a pool of up to 200 waiters."], [["socket", "acceptor"], "The host seats them", "The OS completes the connection, and Tomcat's Acceptor thread, the host, takes it with accept() and hands the new table to the doorman.[[i:oslevel]]"], [["poller"], "The doorman watches idle tables", "The Poller thread uses Java NIO's Selector (epoll underneath, on Linux) to watch every open connection. No waiter is assigned to a table until it has something to say."], [["pool"], "A waiter is assigned", "Bytes arrive. The Poller hands the connection to a free thread from Tomcat's worker pool, with a name like http-nio-8080-exec-1. From now until the reply is written, this request has that thread to itself."], [["http"], "The order is written up", "On that thread, Tomcat's HTTP code parses the bytes into an HttpServletRequest and hands you an HttpServletResponse to fill: the same job Node HTTP does."], [["disp"], "The maître d' routes it", "The request passes through a chain of filters to Spring's DispatcherServlet, which finds the method mapped to GET /hello and calls it.[[i:dispatcher]]"], [["ctrl", "disk"], "The waiter fetches it himself", "Your controller calls Files.readString(path). That's a blocking call: the thread simply waits for the disk. In this restaurant that's normal; the waiter stands at the pantry door and his table waits with him."], [["pool"], "Other tables have other waiters", "Meanwhile other requests are running on other threads. That's the model: concurrency comes from many threads, each allowed to wait. The limit is the pool, 200 by default.[[i:tpr]]"], [["ctrl"], "The method returns", "Your method returns a String. Spring picks a message converter for it; for an object, Jackson would turn it into JSON."], [["http"], "The bill is written", "Tomcat writes the status line, headers and body as bytes, in the same HTTP format Node produced."], [["socket"], "Out the door, back to the pool", "The bytes go to the socket and out through the OS, and the thread goes back to the pool for the next table."], [["browser"], "The diner gets \"Hello!\"", "Many waiters, each allowed to wait. The code stays simple, and you pay with one thread per request in flight."]],
+flow:[[["net"]], [["sa"], ["ap"]], [["ap"]], [["pw"]], [["wh"]], [["hd"]], [["dc"], ["cf"]], [], [["dc", 1]], [["hd", 1]], [["hs"]], [["net", 1]]],
+cards:[["How do bytes become a controller call?", "java-http"], ["What happens when all 200 are busy?", "java-pool"], ["How does one Poller watch every connection?", "java-poller"]]};
+Object.assign(NOTES,{"dispatcher": {"t": "Filters, DispatcherServlet, controllers", "p": ["Servlet filters (security, logging, CORS) wrap every request. DispatcherServlet is Spring MVC's single entry point: a handler mapping finds the @GetMapping method, argument resolvers build its parameters, and message converters write its return value."]}, "tpr": {"t": "Thread per request", "p": ["Each request in flight holds one thread for its whole life, including time spent waiting. With 200 slow requests at once the pool is full and the next ones queue, even if they'd be fast. Node avoids this by never waiting on the main thread; Tomcat accepts it in exchange for simpler code."]}});
+SAY["java"]=[{"label": "A", "title": "How a request is served", "frame": "Answer first", "feel": "Calm, walking a peer through it; one breath per point.", "question": "How does Spring Boot serve a request?", "points": [["Tomcat accepts the connection", "a Poller watches it with a NIO Selector", "a worker thread takes it when bytes arrive"], ["On that thread", "Tomcat parses HTTP, DispatcherServlet routes it", "your controller runs and may block"], ["So the takeaway", "one thread per request in flight", "simple code, paid for in threads"]]}, {"label": "B", "title": "Node vs Spring Boot", "frame": "Comparison → Contrast → Conclusion", "feel": "Even-handed; neither is wrong.", "question": "How does this differ from Node?", "points": [["Same: both watch idle connections with epoll", "both parse HTTP in-process", "both hand you request and response objects"], ["Different: Node has one thread and must never wait", "Tomcat has many threads that may wait", "the limit moves from blocking to pool size"], ["Conclusion: Node suits many slow, idle connections", "Spring Boot suits straightforward blocking code", "virtual threads narrow the gap"]]}];
+const CL_java=String.raw`@RestController
+class HelloController {
+  @GetMapping("/hello")                                   // found by DispatcherServlet
+  String hello() throws IOException {
+    return Files.readString(Path.of("greeting.txt"));     // blocks this thread
+  }                                                       // → message converter → bytes
+}`.split('\n');
+CODE["java"]=stackCode("ctrl","Your controller",CL_java,{"5": [2], "6": [4], "8": [5]});
+
+LEVELS["java-http"]={stack:"java",title:"Tomcat HTTP and Spring MVC",crumb:"Tomcat HTTP and Spring MVC",parent:"java",boxes:{"method": {"code": 1}, "out": {"wire": "java-wire"}},steps:[[["proc"], "It's Tomcat, in your process", "Like Node HTTP, Tomcat's HTTP code (called Coyote) runs inside your JVM. It reads the request line and headers off the socket, on the worker thread."], [["reqres"], "Two objects again", "It builds an HttpServletRequest (what was asked) and an HttpServletResponse (the empty tray). This Servlet API has shaped Java web code since 1997.[[i:servlet]]"], [["filters"], "Checks on the way in", "Each request passes through a chain of filters: security, logging, CORS. Each one can inspect it, change it, or stop it."], [["disp"], "One front desk", "Spring's DispatcherServlet receives everything and asks its handler mappings which method owns GET /hello."], [["method"], "Your method is called", "Spring turns path variables, query parameters and the body into your method's arguments, then calls it. Plain Java, on the worker thread."], [["conv"], "The return value becomes bytes", "Your String or object goes through an HttpMessageConverter: plain text for a String, JSON via Jackson for an object. Spring sets Content-Type to match."], [["out"], "Written by Tomcat", "Tomcat writes the status line, headers (with Content-Length or chunked encoding) and body to the socket: the same bytes on the wire Node writes."]],
+flow:[[["c0"]], [["c1"]], [["c2"]], [["c3"]], [["c4"]], [["c5"]], [["c6"]]],
+cards:[["Who runs this code?", "java-pool"], ["Back to the whole flow", "java"]]};
+Object.assign(NOTES,{"servlet": {"t": "Servlets", "p": ["A servlet is Java's standard component for handling HTTP: it receives a request object and fills a response. Tomcat is a servlet container, and Spring MVC is one big servlet, DispatcherServlet, with routing on top. Since Spring Boot 3 the package is jakarta.servlet rather than javax.servlet."]}});
+SAY["java-http"]=[{"label": "A", "title": "From bytes to your method", "frame": "Answer first", "feel": "Precise; trace it with your finger.", "question": "How does a request reach your Spring controller?", "points": [["Tomcat parses the bytes", "into HttpServletRequest and Response", "on a worker thread"], ["Filters run first", "then DispatcherServlet", "finds the @GetMapping method"], ["Your return value", "goes through a message converter", "and Tomcat writes the bytes"]]}, {"label": "B", "title": "The filter chain", "frame": "What → So what → Now what", "feel": "Practical, like a code review.", "question": "Why does the filter chain matter?", "points": [["What: every request passes through filters", "before Spring MVC sees it", "security, logging, CORS"], ["So what: a slow or blocking filter", "delays every endpoint", "not just one"], ["Now what: keep filters cheap", "put auth in Spring Security's chain", "measure them like endpoints"]]}];
+CODE["java-http"]=stackCode("method","Your controller",CL_java,{"4": [3], "5": [5]});
+
+LEVELS["java-pool"]={stack:"java",title:"Thread per request",crumb:"Thread per request",parent:"java",boxes:{"pool": {"look": "java-threads", "code": 1}},steps:[[["pool"], "A waiter for every table", "Tomcat keeps a pool of worker threads, up to 200 by default. Each request gets one thread for its whole life, from parsing to the last byte written."], [["exec1", "exec2", "disk", "db"], "Waiting is allowed", "Request A's thread blocks on the file read and B's blocks on a database query. Both are fine: a blocked thread costs memory, not CPU, and the OS runs whichever threads are ready."], [["exec3"], "Code that reads top to bottom", "That's the appeal: no callbacks and no await. A blocking call returns when it's done, and the next line runs.[[i:compare]]"], [["pool"], "Every waiter is busy", "Now suppose 200 requests arrive together, each waiting on a slow downstream service. Every thread is taken."], [["queue"], "Tables wait at the door", "New requests are still accepted, up to 8192 open connections by default, but they wait for a free thread. Latency climbs for everyone, even for endpoints that would be fast."], [["pool"], "More threads, or cheaper ones", "You can raise server.tomcat.threads.max, at a cost in memory per thread, or switch to virtual threads, which make a waiting thread almost free."]],
+flow:[[], [["f1"], ["f2"]], [], [["f1"], ["f2"]], [["pq"]], []],
+cards:[["What makes a thread expensive?", "java-threads"], ["Back to the whole flow", "java"]]};
+Object.assign(NOTES,{"compare": {"t": "Node vs Tomcat", "p": ["Node has one thread, so your code must never wait; waiting is written as await or callbacks. Tomcat has many threads, so your code may wait; the limit moves to how many threads you can afford. Both use epoll to watch idle connections."]}});
+SAY["java-pool"]=[{"label": "A", "title": "Concurrency in Spring Boot", "frame": "Answer first", "feel": "Settled; this is the core model.", "question": "How does Spring Boot handle concurrent requests?", "points": [["Thread per request", "from Tomcat's worker pool", "200 by default"], ["Each thread may block", "on files, databases, other services", "the OS runs the ready ones"], ["So the takeaway", "simple top-to-bottom code", "paid for with a thread per request in flight"]]}, {"label": "B", "title": "Pool exhaustion", "frame": "What → So what → Now what", "feel": "Calm, like an incident review.", "question": "What happens when the pool is exhausted?", "points": [["What: 200 requests wait on a slow service", "every thread is taken", "new requests queue"], ["So what: latency rises for every endpoint", "not just the slow one", "the pool is shared"], ["Now what: timeouts on downstream calls", "size the pool deliberately", "or move to virtual threads"]]}];
+const CL_java_pool=String.raw`# application.properties
+server.tomcat.threads.max=200         # most requests running at once
+server.tomcat.threads.min-spare=10    # threads kept ready
+server.tomcat.max-connections=8192    # open connections Tomcat accepts
+server.tomcat.accept-count=100        # extra queue in the OS beyond that`.split('\n');
+CODE["java-pool"]=stackCode("pool","Tuning the pool",CL_java_pool,{"0": [1], "4": [3, 4], "5": [1]});
+
+LEVELS["java-poller"]={stack:"java",title:"NIO Poller",crumb:"NIO Poller",parent:"java",boxes:{"poller": {"code": 1}},steps:[[["acceptor"], "The host at the door", "Tomcat's Acceptor thread loops on accept(). Each new connection is switched to non-blocking and handed to the Poller."], [["poller", "epoll"], "One doorman, many tables", "The Poller registers the connection with a java.nio Selector. On Linux the JDK implements Selector with epoll, the same kernel mechanism libuv uses."], [["il"], "Idle tables cost almost nothing", "A keep-alive connection between requests holds no worker thread, only a registration. That's how Tomcat keeps 8192 connections open with 200 workers.[[i:bio]]"], [["rl", "pool"], "Bytes arrive", "When the Selector reports the socket readable, the Poller hands it to a worker thread and stops watching it until that request is done."], [["pool", "poller"], "Back to the doorman", "After the response, if the connection stays open, the worker hands it back to the Poller and returns to the pool."]],
+flow:[[["an"]], [["reg"]], [], [["rdy"], ["ho"]], [["kg"]]],
+cards:[["Back to the whole flow", "java"], ["What do the workers do?", "java-pool"]]};
+Object.assign(NOTES,{"bio": {"t": "Before NIO", "p": ["Tomcat's old BIO connector tied a thread to each connection, even while it sat idle between requests. NIO, the default since BIO was removed in Tomcat 8.5, separates watching connections from working on requests."]}});
+SAY["java-poller"]=[{"label": "A", "title": "Watching connections", "frame": "Answer first", "feel": "Crisp; one mechanism, clearly.", "question": "How does Tomcat watch thousands of connections?", "points": [["An Acceptor thread accepts", "a Poller thread watches", "using a NIO Selector"], ["On Linux the Selector is epoll", "idle connections hold no worker", "only a registration"], ["When a socket is readable", "the Poller hands it to a worker", "which runs the whole request"]]}, {"label": "B", "title": "Why split them", "frame": "Why → How → What", "feel": "Confident, making a design argument.", "question": "Why separate the Poller from the workers?", "points": [["Why: most connections are idle", "between keep-alive requests", "a thread each would waste memory"], ["How: one Poller watches them all with epoll", "workers take only sockets with data", "and give them back afterwards"], ["What you get: 8192 connections", "with 200 workers", "threads spent only on active requests"]]}];
+const CL_java_poller=String.raw`Selector sel = Selector.open();                  // epoll_create1 on Linux
+ch.configureBlocking(false);
+ch.register(sel, SelectionKey.OP_READ);          // epoll_ctl ADD
+while (running) {
+  sel.select(timeout);                           // epoll_wait
+  for (SelectionKey k : sel.selectedKeys())
+    executor.execute(new SocketProcessor(k));    // hand to a worker thread
+}`.split('\n');
+CODE["java-poller"]=stackCode("poller","Tomcat's Poller, simplified",CL_java_poller,{"1": [0, 1, 2], "3": [4, 5, 6]});
+
+LEVELS["java-threads"]={stack:"java",title:"JVM threads",crumb:"JVM threads",parent:"java-pool",boxes:{"virtual": {"code": 1}},steps:[[["platform"], "One OS thread per Java thread", "Classic Java threads are platform threads: each is a real OS thread with its own stack, usually reserving about a megabyte. That's why pools stop at hundreds, not hundreds of thousands."], [["virtual"], "Java 21's virtual threads", "Virtual threads are scheduled by the JVM, not the OS. They're cheap enough to have one per request, even millions of them."], [["virtual", "carrier"], "Waiting gives the core back", "When a virtual thread blocks on I/O, the JVM unmounts it from its carrier thread, and the carrier runs another virtual thread. Your code still reads top to bottom.[[i:pinning]]"], [["virtual"], "Turning it on", "In Spring Boot 3.2 and later on Java 21, setting spring.threads.virtual.enabled=true makes Tomcat run each request on its own virtual thread."], [["helper"], "Staff you never see", "Like V8, the JVM runs its own threads for garbage collection and for compiling hot code. They never run your controller."]],
+flow:[[["gs"], ["sc"]], [], [["vc"]], [["vc"]], []],
+cards:[["Back to thread per request", "java-pool"], ["Back to the whole flow", "java"]]};
+Object.assign(NOTES,{"pinning": {"t": "Pinning", "p": ["Sometimes a virtual thread can't be unmounted while it waits, and keeps its carrier busy: during native calls, and in Java 21 inside synchronized blocks. Java 24 removed the synchronized case (JEP 491). JFR's jdk.VirtualThreadPinned event shows where it happens."]}});
+SAY["java-threads"]=[{"label": "A", "title": "What virtual threads change", "frame": "Answer first", "feel": "Measured enthusiasm; it's a real shift.", "question": "What changes with virtual threads?", "points": [["Platform threads are OS threads", "heavy, so pools stop at hundreds", "that caps requests in flight"], ["Virtual threads are scheduled by the JVM", "blocking unmounts them from a carrier", "so waiting is almost free"], ["So the takeaway", "thread-per-request code", "with close to event-loop scale"]]}, {"label": "B", "title": "The catch", "frame": "What → So what → Now what", "feel": "Careful; this is where teams get surprised.", "question": "What's the catch with virtual threads?", "points": [["What: a virtual thread can be pinned", "during native calls, and synchronized before Java 24", "holding its carrier while it waits"], ["So what: CPU-bound work gains nothing", "and pinning can starve the carriers", "they're for waiting, not computing"], ["Now what: use them for I/O-heavy endpoints", "watch for pinning with JFR", "keep limits on downstream connections"]]}];
+const CL_java_threads=String.raw`# Spring Boot 3.2+, Java 21+
+spring.threads.virtual.enabled=true
+// the same controller code; each request now runs on a virtual thread
+Thread.ofVirtual().start(() -> handle(request));   // roughly what happens underneath`.split('\n');
+CODE["java-threads"]=stackCode("virtual","Virtual threads in Spring Boot",CL_java_threads,{"3": [1], "1": [3]});
+
+LEVELS["py"]={stack:"python",title:"Inside uvicorn + FastAPI",crumb:"Inside uvicorn + FastAPI",parent:null,boxes:{"loop": {"look": "py-loop"}, "parser": {"look": "py-asgi"}, "app": {"look": "py-asgi"}, "pool": {"look": "py-threads"}, "endpoint": {"code": 1}, "socket": {"wire": "py-wire"}},steps:[[["browser"], "Same order, third restaurant", "Same diner, same order for /hello. Uvicorn runs your FastAPI app with one waiter, like Node, but this waiter only steps aside where your recipe says await."], [["socket"], "The OS catches it", "The OS completes the connection on port 8000 and holds the bytes in the socket, exactly as before.[[i:oslevel]]"], [["loop"], "The waiter is woken", "Uvicorn runs on Python's asyncio event loop, or on uvloop, a faster drop-in built on libuv. The loop waits on epoll and wakes when the socket is readable."], [["parser"], "The order is written up", "Uvicorn feeds the bytes to an HTTP parser (httptools, or the pure-Python h11) and builds an ASGI scope: a plain dict with the method, path and headers."], [["app"], "Handed to your app", "Uvicorn calls your app with three things: the scope, a receive function for the body, and a send function for the reply. That calling convention is ASGI.[[i:asgi]]"], [["app"], "Routing and checking", "FastAPI, built on Starlette, runs its middleware, matches GET /hello to your function, and checks the inputs against your type hints with Pydantic."], [["endpoint", "pool", "disk"], "The slow part goes to a side kitchen", "Your async endpoint awaits anyio.Path(\"greeting.txt\").read_text(). The file read runs on a worker thread, and await hands control back to the loop."], [["loop"], "The waiter serves others", "While the file is read, the loop runs other requests' coroutines. Same trick as Node: the one waiter never stands still."], [["endpoint"], "Back to your function", "The read finishes, the loop resumes your coroutine right after the await, and you return the text."], [["app", "parser"], "The bill is written", "FastAPI wraps the result in a response, and uvicorn's send writes the status line, headers and body as HTTP bytes."], [["socket"], "The OS sends it", "The bytes go out through uvicorn's transport to the socket and the kernel."], [["browser"], "The diner gets \"Hello!\"", "One waiter, as long as every slow step says await. Forget one, and he stands at the pantry while every table waits."]],
+flow:[[["net"]], [["net"]], [["ls"]], [["lp"]], [["pa"]], [["ae"]], [["ep"], ["pf"]], [], [["ep", 1]], [["ae", 1], ["pa", 1]], [["ls", 1]], [["net", 1]]],
+cards:[["How do bytes become an endpoint call?", "py-asgi"], ["What is the asyncio loop doing?", "py-loop"], ["Threads and the GIL", "py-threads"]]};
+Object.assign(NOTES,{"asgi": {"t": "WSGI vs ASGI", "p": ["WSGI (Flask, classic Django) is a function called once per request that returns the response; it can't await. ASGI is its async successor: the app is a coroutine that receives and sends messages, which also makes WebSockets and streaming possible."]}});
+SAY["py"]=[{"label": "A", "title": "How a request is served", "frame": "Answer first", "feel": "Calm, walking a peer through it; one breath per point.", "question": "How does uvicorn serve a FastAPI request?", "points": [["Uvicorn's event loop watches the socket", "parses the bytes with httptools", "into an ASGI scope"], ["FastAPI routes and validates", "your async endpoint runs on the loop", "and awaits the slow parts"], ["So the takeaway", "one loop thread, like Node", "as long as you await"]]}, {"label": "B", "title": "Node vs uvicorn", "frame": "Comparison → Contrast → Conclusion", "feel": "Even-handed; spot the one real difference.", "question": "How does this differ from Node?", "points": [["Same: one event loop thread", "epoll underneath", "slow work on a thread pool"], ["Different: Python switches only at await", "blocking code in async def stalls everything", "and the GIL limits threads to one at a time running Python"], ["Conclusion: same model, stricter discipline", "async libraries all the way down", "more processes for more CPU"]]}];
+const CL_py=String.raw`app = FastAPI()
+
+@app.get("/hello")                                     # matched by the router
+async def hello() -> PlainTextResponse:
+    text = await anyio.Path("greeting.txt").read_text()  # file read on a worker thread
+    return PlainTextResponse(text)                     # → sent as ASGI messages`.split('\n');
+CODE["py"]=stackCode("endpoint","Your endpoint",CL_py,{"5": [2], "6": [4], "8": [5]});
+
+LEVELS["py-asgi"]={stack:"python",title:"ASGI and FastAPI",crumb:"ASGI and FastAPI",parent:"py",boxes:{"endpoint": {"code": 1}, "out": {"wire": "py-wire"}},steps:[[["parser"], "Parsing inside uvicorn", "Like Node HTTP and Tomcat, uvicorn's HTTP code runs in your process. httptools, a binding to llhttp (the same C parser Node uses), reads the request line and headers."], [["scope"], "A dict, not an object", "The request becomes an ASGI scope: {'type': 'http', 'method': 'GET', 'path': '/hello', 'headers': [...]}. The body isn't in it; your app pulls it with receive()."], [["mw"], "Checks on the way in", "Starlette middleware (CORS, sessions, your own) wraps the app, and each layer can inspect the request or answer it early."], [["router"], "Matching and validating", "The router finds your path operation, and FastAPI builds its arguments from the path, query and body, validated by Pydantic against your type hints. Bad input gets a 422 before your code runs."], [["endpoint"], "async def or def", "If your endpoint is async def, it runs on the event loop. If it's a plain def, FastAPI runs it on a thread pool so it can block without stalling the loop.[[i:defasync]]"], [["resp"], "The result becomes messages", "Your return value becomes a Response: a dict becomes JSON, a PlainTextResponse stays text. It's sent as two ASGI messages: http.response.start (status and headers), then http.response.body."], [["out"], "Written by uvicorn", "Uvicorn turns those messages into HTTP bytes (status line, headers, blank line, body) and writes them to the transport."]],
+flow:[[["c0"]], [["c1"]], [["c2"]], [["c3"]], [["c4"]], [["c5"]], [["c6"]]],
+cards:[["Where does async code run?", "py-loop"], ["Back to the whole flow", "py"]]};
+Object.assign(NOTES,{"defasync": {"t": "async def vs def", "p": ["An async def endpoint must never call blocking code such as time.sleep, requests.get or a plain open().read(), because it runs on the loop thread. A def endpoint can block freely, because FastAPI runs it on a thread pool (40 threads by default). Mixing them up is the most common FastAPI performance bug."]}});
+SAY["py-asgi"]=[{"label": "A", "title": "From bytes to your endpoint", "frame": "Answer first", "feel": "Precise; trace it with your finger.", "question": "How does a request reach your FastAPI endpoint?", "points": [["Uvicorn parses the bytes", "into an ASGI scope dict", "on the event loop"], ["Starlette middleware runs", "the router finds your function", "Pydantic validates the inputs"], ["Your return value", "becomes response.start and response.body", "which uvicorn writes as bytes"]]}, {"label": "B", "title": "async def vs def", "frame": "What → So what → Now what", "feel": "Firm; this is the bug to never ship.", "question": "Why does async def vs def matter?", "points": [["What: async def runs on the loop thread", "def runs in a thread pool", "FastAPI decides from your signature"], ["So what: a blocking call inside async def", "stalls every request", "the loop can't switch away"], ["Now what: await async libraries in async def", "use def for blocking libraries", "never time.sleep in a coroutine"]]}];
+CODE["py-asgi"]=stackCode("endpoint","Your endpoint",CL_py,{"3": [2], "4": [3], "5": [5]});
+
+LEVELS["py-loop"]={stack:"python",title:"asyncio event loop",crumb:"asyncio event loop",parent:"py",boxes:{"taskA": {"code": 1}},steps:[[["loopT"], "One thread, a loop of turns", "asyncio's event loop runs on one thread. Each turn it runs every callback that's ready, then waits on the selector for I/O or the next timer."], [["taskA", "taskB"], "Each request is a task", "Uvicorn runs each request as a task that drives your coroutine. A coroutine runs until it awaits something that isn't ready, then suspends."], [["sel", "timers"], "Waiting on epoll", "With nothing ready, the loop calls the selector (epoll on Linux) with a timeout set by the nearest timer, and sleeps."], [["queue", "taskA"], "Resuming at the await", "When the file read completes or a socket turns readable, the matching task goes on the ready queue and resumes exactly where it awaited."], [["taskA"], "Cooperative, not preemptive", "The loop can't interrupt a coroutine; it only switches at an await. A heavy Python loop with no await holds the waiter until it ends, and every other task waits.[[i:coop]]"], [["loopT"], "uvloop: libuv inside", "If uvloop is installed, uvicorn uses it automatically. It replaces asyncio's loop with one built on libuv, the same library under Node, and runs noticeably faster."]],
+flow:[[], [["qa"]], [["sel"], ["tm"]], [["rdy"], ["qa"]], [], []],
+cards:[["Who runs the blocking work?", "py-threads"], ["Back to the whole flow", "py"]]};
+Object.assign(NOTES,{"coop": {"t": "Cooperative vs preemptive", "p": ["Threads are preemptive: the OS can pause one at any moment. Coroutines are cooperative: they give up control only at await. That makes shared state easier to reason about, and makes a missing await far more costly."]}});
+SAY["py-loop"]=[{"label": "A", "title": "What the loop is", "frame": "Answer first", "feel": "Unhurried; let \"only at await\" land.", "question": "What is the asyncio event loop?", "points": [["One thread runs it", "each turn runs every ready callback", "then waits on epoll"], ["Each request is a task", "driving your coroutine", "which suspends at await"], ["So the takeaway", "switching happens only at await", "that's cooperative concurrency"]]}, {"label": "B", "title": "A missing await", "frame": "What → So what → Now what", "feel": "Matter-of-fact, like an incident review.", "question": "What does a missing await cost?", "points": [["What: blocking code inside a coroutine", "no await to yield at", "the loop can't switch"], ["So what: every request stalls", "timers fire late", "health checks can fail"], ["Now what: use async libraries", "or anyio.to_thread.run_sync for blocking calls", "and turn on asyncio debug mode to find slow callbacks"]]}];
+const CL_py_loop=String.raw`async def handle(scope, receive, send):      # uvicorn runs one task per request
+    data = await something_slow()            # suspend: control goes back to the loop
+    ...                                      # resumed here when it's ready
+# the loop, simplified
+while True:
+    run(ready_callbacks)
+    events = selector.select(timeout)        # epoll_wait on Linux
+    schedule(callbacks_for(events))`.split('\n');
+CODE["py-loop"]=stackCode("taskA","Tasks and the loop",CL_py_loop,{"1": [0, 1], "3": [2], "2": [6]});
+
+LEVELS["py-threads"]={stack:"python",title:"Threads, the GIL and workers",crumb:"Threads, the GIL and workers",parent:"py",boxes:{"tp": {"code": 1}},steps:[[["loopT"], "The waiter's own thread", "All your async code runs on one thread: the event loop's."], [["tp"], "A side kitchen of threads", "Plain def endpoints, and anything sent through anyio's to_thread, run on a pool of worker threads, 40 by default. They exist so blocking code doesn't stall the loop."], [["gil"], "One pen for the whole staff", "In standard CPython only one thread at a time runs Python code, because it must hold the Global Interpreter Lock. A thread waiting on the disk or network lets go of it, so waiting in parallel works; computing in parallel doesn't.[[i:freethread]]"], [["workers"], "More restaurants, not more waiters", "To use more CPU cores, run more processes: uvicorn --workers 4, or a process manager running uvicorn workers. Each process has its own loop, its own GIL and its own memory."], [["sock"], "One door, several restaurants", "All the worker processes share the same listening socket, and the kernel hands each new connection to one of them. Within each process, the loop does the rest."], [["all"], "Three restaurants compared", "Node: one waiter and a kitchen of four. Spring Boot: a waiter for every table. Uvicorn: one waiter per process, a side kitchen of 40, and one pen the staff share."]],
+flow:[[], [], [], [], [["ws", 1]], []],
+cards:[["Back to the whole flow", "py"], ["Back to the loop", "py-loop"]]};
+Object.assign(NOTES,{"freethread": {"t": "Free-threaded Python", "p": ["Python 3.13 added an optional build without the GIL (PEP 703), and 3.14 made that build officially supported. The standard build still has the GIL, and many C extensions still assume it."]}});
+SAY["py-threads"]=[{"label": "A", "title": "Threads and processes", "frame": "Answer first", "feel": "Clear and orderly; three layers, three points.", "question": "How does a uvicorn app use threads and processes?", "points": [["Async code runs on one loop thread", "def endpoints use a thread pool", "40 threads by default"], ["The GIL lets one thread run Python at a time", "waiting releases it", "so I/O overlaps, computing doesn't"], ["For more CPU", "run more worker processes", "each with its own loop and GIL"]]}, {"label": "B", "title": "When the GIL hurts", "frame": "What → So what → Now what", "feel": "Pragmatic; no myth-busting theatre.", "question": "When does the GIL hurt?", "points": [["What: CPU-heavy Python in threads", "takes turns on one lock", "more threads don't speed it up"], ["So what: an endpoint crunching data", "holds the GIL", "and slows the loop thread too"], ["Now what: more worker processes", "a process pool for heavy jobs", "or libraries that release the GIL, like NumPy"]]}];
+const CL_py_threads=String.raw`@app.get("/report")
+def report():                                   # plain def → runs on the thread pool
+    return build_report()                       # may block; holds the GIL while computing
+await anyio.to_thread.run_sync(blocking_io)     # the same pool, from inside async def
+# uvicorn app:app --workers 4                   # 4 processes, 4 loops, 4 GILs`.split('\n');
+CODE["py-threads"]=stackCode("tp","Threads and processes",CL_py_threads,{"1": [0, 1, 2], "2": [2], "3": [4]});
+
+['java','java-http','java-pool','java-poller','java-threads','py','py-asgi','py-loop','py-threads'].forEach(k=>{LEVELS[k].cards=LEVELS[k].cards.map(([q,id])=>[q,LEVELS[id].title,id])});
+Object.assign(NOTES,{"oslevel": {"t": "Below the socket", "p": ["Everything under the socket (the TCP handshake, socket buffers, epoll) is the operating system's work and is the same for every stack. The Node.js page covers it in depth: switch to Node.js and open TCP socket or epoll."]}});
+
+mkWire('java-wire','java','java',WIRE_J,HAND_J);SAY['java-wire']=wireSay('SocketChannel.write');
+mkWire('py-wire','python','py',WIRE_P,HAND_P);SAY['py-wire']=wireSay('transport.write');
+
+/* ---------- registration ---------- */
+SCENES.java=sceneJava;SCENES['java-http']=sceneJavaHttp;SCENES['java-pool']=sceneJavaPool;SCENES['java-poller']=sceneJavaPoller;SCENES['java-threads']=sceneJavaThreads;
+SCENES.py=scenePy;SCENES['py-asgi']=scenePyAsgi;SCENES['py-loop']=scenePyLoop;SCENES['py-threads']=scenePyThreads;
+
+SCENES.node=sceneNode;
+SCENES['node-http']=sceneHttp;
+SCENES['event-loop']=sceneLoop;
+SCENES.wire=(w,s,ctx)=>({html:wireView(s,ctx)});
+SCENES.libuv=sceneLibuv;SCENES['worker-pool']=sceneWorkerPool;SCENES.threads=sceneThreads;SCENES['tcp-socket']=sceneTcp;SCENES.epoll=sceneEpoll;SCENES.buffers=sceneBuffers;
+
+/* ===================== end CONTENT ===================== */
+
+/* ===================== ENGINE · identical in every explainer =====================
+   Navigation, steps, keyboard, tags (inside / code / wire), popovers, ⓘ notes, say-it-aloud,
+   legend, theme, layout. Change it in _template.html first, then copy this whole section into each explainer.
+   ENGINE CHANGE: stacks. Multiple live stacks (pills follow the level's stack) and a generic back-trail (Up / Esc / breadcrumb).
+   ================================================================================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const SOON='That deep dive is in the next build.';
+const stepKeys=(L,i)=>{const k=LEVELS[L].steps[i][0];return Array.isArray(k)?k:[k]};
+const stepHead=(L,i)=>LEVELS[L].steps[i][1];
+const stepBody=(L,i)=>LEVELS[L].steps[i][2];
+const boxesOf=L=>LEVELS[L].boxes||{};
+
+/* ---------- state ---------- */
+let current=TOPIC.root,steps={},codeOpen=false,trail=[],zoomAt=null;  /* ENGINE CHANGE: stacks · trail = levels this one was opened from, max 10 */
+const TRAIL_MAX=10;
+const SKEY=TOPIC.id+'-steps';
+try{steps=JSON.parse(sessionStorage.getItem(SKEY)||'{}')||{}}catch(e){steps={}}
+const save=()=>{try{sessionStorage.setItem(SKEY,JSON.stringify(steps))}catch(e){}};
+const n=()=>LEVELS[current].steps.length;
+const cur=()=>Math.min(n()-1,Math.max(0,steps[current]|0));
+const parentOf=id=>LEVELS[id].parent;
+/* ENGINE CHANGE: stacks */
+const upTarget=()=>trail.length?trail[trail.length-1]:parentOf(current);
+const stackOf=id=>TOPIC.stacks.find(x=>x.id===LEVELS[id].stack)||TOPIC.stacks[0];
+const pchain=id=>{const a=[];for(let g=0;id&&LEVELS[id]&&g<12;id=LEVELS[id].parent,g++)a.unshift(id);return a};
+
+/* ---------- svg helpers ---------- */
+const T=(x,y,s,c,anchor)=>`<text x="${x}" y="${y}"${c?` class="${c}"`:''}${anchor?` text-anchor="${anchor}"`:''}>${esc(s)}</text>`;
+/* ---------- tags & boxes: look inside / code / on the wire ---------- */
+const LAB={look:'↘ Look inside',code:'‹/› Code',wire:'≋ On the wire'},WHAT={look:'Look inside',code:'Code',wire:'On the wire'},KEY={look:'i',code:'c',wire:'w'};
+const tagW=a=>Math.ceil(LAB[a].length*6.6)+16;
+function tagSvg(a,x,y,bid,name,soon){
+const w=tagW(a),h=20;
+const lab=soon?`${WHAT[a]} ${name}, coming in the next build`:`${WHAT[a]}, ${name}`;
+const ttl=soon?'Coming in the next build':`${WHAT[a]} (press ${KEY[a]})`;
+const exp=a==='code'?` aria-expanded="${codeOpen}" aria-controls="code"`:'';
+let p=`<rect class="pill" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>`;
+if(a==='wire')p+=`<rect class="pill2" x="${x+2.5}" y="${y+2.5}" width="${w-5}" height="${h-5}" rx="7.5"/>`;
+return `<g class="tg t-${a}${soon?' soon':''}" role="button" tabindex="0" data-act="${a}" data-box="${bid}" aria-label="${esc(lab)}"${soon?' aria-disabled="true"':''}${exp}><title>${esc(ttl)}</title><rect class="hit" x="${x-3}" y="${y-12}" width="${w+6}" height="44" rx="8"/>${p}<text x="${x+w/2}" y="${y+14}" text-anchor="middle">${esc(LAB[a])}</text></g>`;
+}
+function tagsFor(x,y,w,h,id,name){
+const d=boxesOf(current)[id]||{},list=['look','code','wire'].filter(a=>d[a]);
+let o='',cx=x+w-10,row=0;
+for(let i=list.length-1;i>=0;i--){const a=list[i],tw=tagW(a);
+if(cx<x+w-10&&cx-tw<x+8){row++;cx=x+w-10}
+o+=tagSvg(a,cx-tw,y+h-28-row*24,id,name,a==='look'&&d.look==='soon');cx-=tw+6}
+return o;
+}
+function box(x,y,w,h,title,sub,on,id,extra){
+const b=`<rect class="${on?(typeof on==='string'?on:'on'):'frame'}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>`+T(x+12,y+22,title)+(sub?T(x+12,y+41,sub,'sm'):'')+(extra||'');
+if(!id)return b;
+const d=boxesOf(current)[id]||{};
+const att=d.look&&d.look!=='soon'?` data-look="${d.look}"`:(d.look==='soon'&&!d.wire&&!d.code?' data-soon="1"':'');
+return `<g class="bx" data-box="${id}"${att}>${b}${tagsFor(x,y,w,h,id,title)}</g>`;
+}
+function path(d,on,key){return `<path class="${on?'flow':'wire'}" d="${d}" marker-end="url(#${on?'ta':'tw'})"/>`}
+function grp(x,y,w,h,label){return `<rect class="grp" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>`+T(x+12,y+22,label,'lbl')}
+
+/* ---------- scene host ---------- */
+function drawScene(w){
+const s=cur(),sc=SCENES[current](w,s,{codeOpen});
+if(sc.html!=null)return sc.html;
+const defs=`<defs><marker id="tw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="var(--sub)"/></marker><marker id="ta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="var(--accent)" stroke-width="1.6"/></marker></defs>`;
+return `<svg class="scene${sc.stall?' stall':''}" viewBox="0 0 ${w} ${sc.h}" role="group" aria-label="${esc(LEVELS[current].title)}, step ${s+1} of ${n()}${sc.alt?'. '+esc(sc.alt):''}">${defs}${sc.o}</svg>`;
+}
+
+/* ---------- code popover (CODE[levelId] = {aria, anchor:{frame,tag}, maxW, align, sticky, render(step)}) ---------- */
+function codePanel(){
+const el=$('#code'),c=CODE[current];
+if(!codeOpen||!c){el.hidden=true;$('#cbody').innerHTML='';$('#lcol').style.minHeight='';return}
+el.hidden=false;el.setAttribute('aria-label',c.aria);
+$('#cbody').innerHTML=c.render(cur());
+}
+
+/* ---------- render ---------- */
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{t.hidden=true},3200)}
+function diagram(){
+const w=Math.max(280,Math.min(760,Math.floor($('#diagram').clientWidth-16)));
+const a=document.activeElement,f=a&&a.closest&&a.closest('.tg'),fk=f&&[f.dataset.act,f.dataset.box];
+$('#diagram').innerHTML=drawScene(w);
+if(fk){const t=$(`.tg[data-act="${fk[0]}"][data-box="${fk[1]}"]`);if(t)t.focus()}
+placeCode();
+}
+/* the code popover sits under its box, inside the LEFT column (the diagram column), never over the side column */
+function placeCode(){
+const el=$('#code');if(el.hidden||matchMedia('(max-width:599px)').matches)return;
+const c=CODE[current],stg=$('.stage'),st=stg.getBoundingClientRect(),lr=$('#lcol').getBoundingClientRect(),fr=$(c.anchor.frame),tg=$(c.anchor.tag);if(!fr||!tg)return;
+const b=fr.getBoundingClientRect(),t=tg.getBoundingClientRect(),ox=st.left+stg.clientLeft,oy=st.top+stg.clientTop,lw=lr.width,l0=lr.left-ox;
+const w=Math.min(c.maxW||940,lw-24),left=l0+(c.align==='start'?Math.min(16,(lw-w)/2):(lw-w)/2);
+el.style.width=w+'px';el.style.left=left+'px';el.style.top=(b.bottom-oy+14)+'px';
+const lc=$('#lcol');lc.style.minHeight='';lc.style.minHeight=Math.max(0,el.offsetTop+el.offsetHeight+14-(lr.top-st.top-stg.clientTop))+'px';
+el.style.setProperty('--px',Math.min(w-24,Math.max(24,t.left+t.width/2-ox-left))+'px');
+}
+function setCode(open,focus){
+if(open&&!CODE[current])return;
+if(open)closeNote();
+codeOpen=open;codePanel();placeCode();
+const t=$('.tg.t-code')||$('#diagram .ab[data-act="code"]');if(t){t.setAttribute('aria-expanded',String(open));if(!open&&focus)t.focus()}
+}
+
+/* ---------- info notes ---------- */
+let noteBtn=null;
+const rich=(t,tag)=>{const e=document.createElement(tag||'p');t.split(/\*\*(.+?)\*\*/).forEach((x,i)=>{if(!x)return;if(i%2){const b=document.createElement('strong');b.textContent=x;e.append(b)}else e.append(x)});return e};
+function infoBtn(key){const b=document.createElement('button');b.type='button';b.className='info';b.dataset.note=key;b.setAttribute('aria-label','More about this');b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','note');const i=document.createElement('span');i.className='ic';i.setAttribute('aria-hidden','true');i.textContent='i';b.append(i);return b}
+function renderCoach(el,text){
+const parts=text.split(/\[\[i:([\w-]+)\]\]/),f=document.createDocumentFragment();
+for(let i=0;i<parts.length;i+=2){const t=parts[i],key=parts[i+1];
+if(key===undefined||!NOTES[key]){f.append(t);continue}
+const k=t.lastIndexOf(' ')+1,sp=document.createElement('span');sp.className='nw';
+f.append(t.slice(0,k));sp.append(t.slice(k),infoBtn(key));f.append(sp)}
+el.replaceChildren(f);
+}
+function placeNote(){
+const el=$('#note');if(el.hidden||!noteBtn||!noteBtn.isConnected)return;
+const stg=$('.stage'),st=stg.getBoundingClientRect(),ic=noteBtn.firstChild.getBoundingClientRect(),ox=st.left+stg.clientLeft,oy=st.top+stg.clientTop,vw=document.documentElement.clientWidth;
+let w,left;
+if(matchMedia('(max-width:599px)').matches){w=vw-16;left=8-ox}
+else{w=Math.min(360,stg.clientWidth-16);left=Math.min(Math.max(8,ic.left+ic.width/2-ox-24),stg.clientWidth-w-8)}
+el.style.width=w+'px';el.style.left=left+'px';el.style.top=(ic.bottom-oy+10)+'px';
+el.style.setProperty('--px',Math.min(w-20,Math.max(20,ic.left+ic.width/2-ox-left))+'px');
+}
+function openNote(b){
+const d=NOTES[b.dataset.note];if(!d)return;
+if(codeOpen)setCode(false,false);
+if(noteBtn&&noteBtn!==b)noteBtn.setAttribute('aria-expanded','false');
+noteBtn=b;b.setAttribute('aria-expanded','true');
+$('#ntitle').textContent=d.t;
+$('#nbody').replaceChildren(...d.p.map(x=>rich(x)),...(d.m?[Object.assign(rich(d.m),{className:'mute'})]:[]));
+const el=$('#note');el.hidden=false;placeNote();
+const r=el.getBoundingClientRect();if(r.bottom>innerHeight-8)window.scrollBy(0,Math.min(r.bottom-innerHeight+16,r.top-8));
+el.focus({preventScroll:true});
+}
+function closeNote(focus){
+const el=$('#note');if(!el||el.hidden)return;
+el.hidden=true;const b=noteBtn;noteBtn=null;
+if(b){b.setAttribute('aria-expanded','false');if(focus&&b.isConnected)b.focus()}
+}
+
+/* ---------- say it aloud (SAY[levelId] = [cardA, cardB]) ---------- */
+let aloudOpen=false;
+function aloudCard(c,i,total){
+const el=document.createElement('article');el.className='acard';el.dataset.card=c.label;el.hidden=i!==0;
+const mk=(t,cls,txt)=>{const e=document.createElement(t);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const top=mk('div','atop');top.append(mk('span','apill',c.label),mk('h3',null,c.title),mk('span','aidx',`${i+1} of ${total}`));
+const fr=mk('p','aframe','Frame: '+c.frame);
+const fe=mk('p','afeel');fe.append(mk('strong',null,'Feel it'),': '+c.feel);
+const q=mk('p','aq',c.question),ins=mk('p','ains','Say it aloud first. Then open the chunks and say it again.');
+const btn=mk('button',null,'Show chunks');btn.type='button';btn.className='showc';btn.setAttribute('aria-expanded','false');
+const ol=mk('ol','apts');ol.id='apts-'+c.label;ol.hidden=true;btn.setAttribute('aria-controls',ol.id);
+c.points.forEach(pt=>{const li=mk('li'),sp=mk('span');pt.forEach((ch,k)=>{if(k)sp.append(mk('span','sep',' / '));sp.append(ch)});li.append(sp);ol.append(li)});
+btn.onclick=()=>{const o=btn.getAttribute('aria-expanded')!=='true';btn.setAttribute('aria-expanded',String(o));btn.textContent=o?'Hide chunks':'Show chunks';ol.hidden=!o};
+const foot=mk('div','afoot '+(i===0?'r':'l')),sw=mk('button',null,i===0?`Next: ${total>1?'B':''} ›`:'‹ Back: A');sw.type='button';sw.className='swc';
+sw.onclick=()=>{const cards=[...document.querySelectorAll('.acard')];cards.forEach((x,k)=>{x.hidden=k!==(1-i);if(k!==(1-i)){const b=x.querySelector('.showc'),l=x.querySelector('.apts');b.setAttribute('aria-expanded','false');b.textContent='Show chunks';l.hidden=true}});cards[1-i].querySelector('.swc').focus({preventScroll:true})};
+foot.append(sw);
+el.append(top,fr,fe,q,ins,btn,ol,foot);return el;
+}
+function renderAloud(){
+const d=SAY[current],sec=$('#aloud');sec.hidden=!d;
+if(!d){$('#abody').replaceChildren();return}
+$('#abody').replaceChildren(...d.map((c,i)=>aloudCard(c,i,d.length)));
+setAloud(aloudOpen,false);
+}
+function setAloud(o,scroll){
+aloudOpen=o;$('#abtn').setAttribute('aria-expanded',String(o));$('#abody').hidden=!o;
+if(o&&scroll){const r=$('#abtn').getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)$('#abtn').scrollIntoView({block:'nearest',behavior:reduce()?'auto':'smooth'})}
+}
+
+/* ---------- actions ---------- */
+const reduce=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+function available(){
+const out=[],seen={};
+for(const id of stepKeys(current,cur())){const d=boxesOf(current)[id];if(!d)continue;
+for(const act of ['look','code','wire']){if(!d[act]||(act==='look'&&d.look==='soon')||seen[act])continue;seen[act]=1;out.push({act,box:id})}}
+return out;
+}
+function bar(){
+const a=available();$('#bar').hidden=!a.length;
+$('#barbtns').replaceChildren(...a.map(({act,box})=>{const e=document.createElement('button');e.type='button';e.className='ab';e.dataset.act=act;e.dataset.box=box;e.title=`${WHAT[act]} (${KEY[act]})`;e.setAttribute('aria-keyshortcuts',KEY[act]);const p=document.createElement('span');p.className='pv v-'+act;p.textContent=LAB[act];e.append(p);return e}));
+}
+function chip(){$('#chip').innerHTML=(LEVELS[current].accent?'<span class="wi" aria-hidden="true">≋</span> ':'')+esc('← → steps: '+LEVELS[current].title)}
+function fire(act,box){
+const d=boxesOf(current)[box];if(!d||!d[act])return;
+if(act==='look'){if(d.look==='soon')toast(SOON);else lookInside(d.look,box)}
+else if(act==='code')setCode(!codeOpen,true);
+else if(act==='wire'){const t=d.wire;if(!LEVELS[t])return;steps[t]=0;save();openLevel(t)}
+}
+function lookInside(id,box){
+const fr=$(`.bx[data-box="${box}"]>rect`);
+if(fr){const a=$('#diagram').getBoundingClientRect(),b=fr.getBoundingClientRect();zoomAt=[b.left+b.width/2-a.left,b.top+b.height/2-a.top]}
+openLevel(id);
+}
+
+/* ---------- panels ---------- */
+function panel(){
+const s=cur(),L=LEVELS[current],c=CODE[current];
+if(codeOpen&&(!c||(!c.sticky&&!available().some(a=>a.act==='code'))))codeOpen=false;
+closeNote();
+codePanel();bar();chip();
+$('#side').hidden=!L.side;if(L.side)$('#side').textContent=L.side(s);
+$('#head').textContent=stepHead(current,s);renderCoach($('#body'),stepBody(current,s));
+$('#count').textContent=`${s+1} / ${n()}`;
+$('#prev').disabled=s===0;$('#next').disabled=s===n()-1;
+const last=s===n()-1;$('#deeper').hidden=!last;
+if(last){$('#cards').replaceChildren(...L.cards.map(([q,sub,go])=>{const b=document.createElement('button');b.type='button';if(!go)b.className='soon';b.dataset.go=go||'';const t=document.createTextNode(q);const sm=document.createElement('small');sm.textContent=go?sub:sub+' · soon';b.append(t,sm);return b}))}
+}
+function chrome(){
+const L=LEVELS[current];
+$('#title').textContent=L.title;$('#title').classList.toggle('wl',!!L.accent);document.title=TOPIC.title;
+$('#up').disabled=!upTarget();
+let chain;if(trail.length){const f=pchain(trail[0]);f.pop();chain=[...f,...trail,current].filter((x,i,a)=>a.indexOf(x)===i)}else chain=pchain(current);
+pills();$('#foot').textContent=TOPIC.title+' · '+stackOf(current).label;
+$('#crumbs').replaceChildren(...(()=>{const a=[];chain.forEach((id,i)=>{const b=document.createElement('button');b.type='button';b.textContent=LEVELS[id].crumb||LEVELS[id].title;b.dataset.go=id;if(LEVELS[id].accent)b.className='wc';if(id===current)b.setAttribute('aria-current','page');a.push(b);if(i<chain.length-1){const sp=document.createElement('span');sp.textContent='›';sp.setAttribute('aria-hidden','true');a.push(sp)}});return a})());
+}
+/* ENGINE CHANGE: stacks */
+function pills(){
+const cs=stackOf(current).id;
+$('.pills').innerHTML=TOPIC.stacks.map(s=>s.root?`<button type="button" data-stack="${esc(s.id)}" aria-pressed="${s.id===cs}">${esc(s.label)}</button>`:`<button type="button" data-stack="${esc(s.id)}" aria-disabled="true" aria-pressed="false" title="Coming later">${esc(s.label)}</button>`).join('');
+}
+function render(){chrome();panel();diagram();renderAloud()}
+function go(id){if(!LEVELS[id])return;if(location.hash==='#'+id)route();else location.hash=id}
+/* forward navigation from the current level: remember where we came from (back-trail); going back to a level already on the trail (or to an ancestor) shortens it instead */
+/* ENGINE CHANGE: stacks */
+function openLevel(id){
+if(!LEVELS[id]||id===current)return;
+const k=trail.indexOf(id);
+if(k>=0)trail.length=k;
+else if(pchain(current).includes(id))trail=[];
+else{trail.push(current);if(trail.length>TRAIL_MAX)trail.shift()}
+go(id);
+}
+function resetGo(id){trail=[];closeNote();go(id)}
+function route(){const id=location.hash.slice(1);current=LEVELS[id]?id:TOPIC.root;trail=trail.filter(x=>LEVELS[x]);const ti=trail.indexOf(current);if(ti>=0)trail.length=ti;codeOpen=false;aloudOpen=false;closeNote();
+render();
+const z=zoomAt;zoomAt=null;
+if(z&&!reduce()){const d=$('#diagram');d.style.transformOrigin=`${z[0]}px ${z[1]}px`;d.animate([{transform:'scale(.35)',opacity:0},{transform:'none',opacity:1}],{duration:250,easing:'ease-out'})}
+}
+function move(d){closeNote();const s=Math.min(n()-1,Math.max(0,cur()+d));steps[current]=s;save();panel();diagram()}
+function up(){const p=upTarget();if(!p)return;if(trail.length)trail.pop();go(p)}
+
+/* ---------- wiring ---------- */
+$('#h1').textContent=TOPIC.title;
+$('.pills').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.getAttribute('aria-disabled')==='true'){toast('Coming later.');return}const st=TOPIC.stacks.find(x=>x.id===b.dataset.stack);if(st&&st.root)resetGo(st.root)});
+$('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);$('#up').onclick=up;
+$('#cx').onclick=()=>setCode(false,true);
+$('#abtn').onclick=()=>setAloud(!aloudOpen,true);
+document.addEventListener('click',e=>{
+const inf=e.target.closest('.info');
+if(inf){if(noteBtn===inf)closeNote(true);else openNote(inf);return}
+if(e.target.closest('#nx')){closeNote(true);return}
+if(!$('#note').hidden&&!e.target.closest('#note'))closeNote();
+const tg=e.target.closest('.tg')||e.target.closest('.ab');
+if(tg){fire(tg.dataset.act,tg.dataset.box);return}
+if(codeOpen&&!e.target.closest('#code')){setCode(false,!e.target.closest('button,a,input,select,textarea,[tabindex],[data-go]'));}
+const g=e.target.closest('[data-go]');if(g){if(g.dataset.go){if(g.closest('#crumbs'))resetGo(g.dataset.go);else openLevel(g.dataset.go)}else toast(SOON);return}
+const bx=e.target.closest('.bx');if(bx){if(bx.dataset.look)fire('look',bx.dataset.box);else if(bx.dataset.soon)toast(SOON)}
+});
+document.addEventListener('keydown',e=>{
+if(e.altKey||e.ctrlKey||e.metaKey)return;
+const tg=e.target.closest&&e.target.closest('.tg');
+if(tg&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!e.repeat)fire(tg.dataset.act,tg.dataset.box);return}
+const k=e.key,t=e.target,typing=t&&t.closest&&t.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
+if(k==='Escape'&&!$('#note').hidden){e.preventDefault();closeNote(true);return}
+const lk=k.length===1?k.toLowerCase():k;
+if(!e.shiftKey&&(lk==='i'||lk==='c'||lk==='w')){
+if(typing||e.repeat)return;
+const act={i:'look',c:'code',w:'wire'}[lk],a=available().find(x=>x.act===act);
+if(a)fire(a.act,a.box);
+return}
+if(e.repeat&&(k==='ArrowLeft'||k==='ArrowRight'||k==='ArrowUp'||k==='Escape')){if(k==='ArrowLeft'||k==='ArrowRight')e.preventDefault();return}
+if(k==='ArrowRight'){e.preventDefault();move(1)}
+else if(k==='ArrowLeft'){e.preventDefault();move(-1)}
+else if(k==='ArrowUp'){if(window.scrollY<=2&&!typing){e.preventDefault();if(codeOpen)setCode(false,true);else up()}}
+else if(k==='Escape'){if(codeOpen){e.preventDefault();setCode(false,true)}else up()}
+});
+const THEMES=['auto','light','dark'];let ti=0;
+try{const t=localStorage.getItem('explainer-theme');if(THEMES.includes(t))ti=THEMES.indexOf(t)}catch(e){}
+const applyTheme=()=>{const t=THEMES[ti];if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.dataset.theme=t;$('#theme').textContent='Theme: '+t};
+$('#theme').onclick=()=>{ti=(ti+1)%3;try{localStorage.setItem('explainer-theme',THEMES[ti])}catch(e){}applyTheme()};
+applyTheme();
+window.addEventListener('hashchange',route);
+window.addEventListener('resize',()=>{placeCode();placeNote()});
+window.addEventListener('scroll',placeNote,{passive:true});
+$('#sidecol').addEventListener('scroll',placeNote,{passive:true});
+const diagramObserver=new ResizeObserver(()=>diagram());
+diagramObserver.observe($('#diagram'));
+route();
+/* ===================== end ENGINE ===================== */
+
+}
+</script>
+</body>
+</html>

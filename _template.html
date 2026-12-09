@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<!--
+EXPLAINER DESIGN RULES (read before changing or creating any explainer)
+Files: one HTML per topic in 05_Career/Knowledge/Tech/Explainers/. New topic = copy _template.html.
+  The ENGINE section is identical in every file: fix it in _template.html first, then copy it out.
+Layout: top bar = title + stack toggles (inactive stacks greyed, "Coming later"). Wide (>=1100px):
+  diagram left, sticky side column right (steps, coaching, actions). Narrower: stacked.
+Levels: a level = one diagram + N steps. Left/right arrows step (key repeat ignored). Up arrow at the
+  top of the page, or Esc, goes up a level. Breadcrumb shows the path.
+Four interactions, never mixed:
+  Look inside  = blue solid pill, navigates inside a component (key i).
+  Code         = violet dotted pill, popover anchored to its box; follows the current step (key c).
+  On the wire  = amber double-outline pill, navigates to a layers level (key w).
+  Info note    = neutral (i) circle inline in the text, backs up a claim; not a box action.
+Colours are reserved: amber means On the wire only; red means a failure case only, and a failure
+  step must show cause and effect (the culprit red and labelled, everything stalled greyed and labelled).
+Words: diagram labels are technical terms only. The coaching text carries ONE running analogy per
+  topic (web app: a restaurant with one waiter, extended into delivery below the socket). Second
+  person, coaching tone, headline <= 8 words, 2-3 sentences. Comparisons and generalisations get an
+  info note.
+Code: simplified pseudocode with real method and API names, labelled "simplified, best-effort".
+Say it aloud: every page has a collapsed "Say it aloud" section at the bottom. Per level, two cards
+  (A and B, different aspects), shown one at a time. Each card: title, frame (from Ron's daily speak
+  drill: Answer first; What / So what / Now what; Why / How / What; 5 Whys; 2x2; architecture
+  sequence), a Feel it line, the question, and 3 points of three chunks hidden behind "Show chunks".
+  Technical terms only, no analogy. Never print full sentences.
+Accuracy: check facts against primary docs; mark sample values once ("Example values").
+Stacks: TOPIC.stacks lists them; each level belongs to one stack (LEVELS[id].stack); a live pill opens that stack's root level. One stack = one complete walkthrough; levels are never shared across stacks.
+Build: Aurora writes the spec and the copy; a Sonnet subagent builds; verify with Playwright at
+  1280 and 380 (no errors, no sideways scroll), look at the screenshots, fix once. No git commits.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Explainer template</title>
+<meta name="claude:search" content="Starter template for the interactive explainers: a small example topic that exercises every feature (levels, steps, Look inside, Code, On the wire, info notes, a failure step, Say it aloud). Copy it and replace the CONTENT section to build a new explainer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6fa,#0a1119);--panel:light-dark(#fff,#101923);--fg:light-dark(#202d3b,#eaf2f7);
+--sub:light-dark(#566779,#aab9c7);--border:light-dark(#cdd7e0,#3a4958);--dot:light-dark(#dde5ed,#24313f);
+--accent:light-dark(#2f63c4,#b2f0d1);--accent-ink:light-dark(#fff,#123026);--muted:light-dark(#edf1f5,#273341);--look:var(--accent);--code:light-dark(#6b46c1,#c4b5fd);--wire:light-dark(#b45309,#fbbf24);--warn:light-dark(#c0362c,#f87171);--wire-ink:light-dark(#fff,#2b1a00)}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:hidden}
+button{font:inherit;color:inherit;border:1px solid var(--border);background:var(--panel);border-radius:8px;padding:8px 16px;min-height:44px;cursor:pointer}
+button:hover:not(:disabled):not([aria-disabled="true"]){border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+header{border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
+h1{font-size:22px;margin:0;letter-spacing:-.3px;line-height:1.2}
+.right{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pills button{border-radius:999px;font-weight:600;padding:6px 16px}
+.pills button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.pills button[aria-disabled="true"]{opacity:.45;cursor:not-allowed;border-style:dashed}
+#theme{font-size:14px;color:var(--sub)}
+main{min-width:0}
+#crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin-bottom:12px;font-size:14px;color:var(--sub)}
+#crumbs>*{white-space:nowrap}
+#crumbs button{border:0;background:transparent;padding:4px 8px;color:var(--sub)}
+#crumbs [aria-current]{color:var(--accent);font-weight:700}
+.stage{border:1px solid var(--border);border-radius:12px;background:var(--panel);overflow:visible;position:relative}
+.stage-head{padding:18px 22px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.stage-head h2{margin:0;font-size:21px;line-height:1.25}
+#diagram{margin-top:10px;padding:8px 12px 4px;background-image:radial-gradient(var(--dot) .8px,transparent .8px);background-size:20px 20px}
+svg.scene{display:block;width:100%;max-width:760px;margin:auto}
+svg text{fill:var(--fg);font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+svg .sm{font-size:12px;fill:var(--sub)}
+svg .lbl{font-size:12px;fill:var(--sub)}
+.frame{fill:var(--panel);stroke:var(--border);stroke-width:1}
+.grp{fill:none;stroke:var(--border);stroke-width:1;stroke-dasharray:2 4}
+.on{fill:color-mix(in srgb,var(--accent) 16%,var(--panel));stroke:var(--accent);stroke-width:2}
+.wire{stroke:var(--sub);fill:none;stroke-width:1.2;opacity:.7}
+.flow{stroke:var(--accent);fill:none;stroke-width:2.2}
+.nav{display:flex;gap:10px;align-items:center;padding:12px 22px 4px;flex-wrap:wrap}
+.cnt{font-variant-numeric:tabular-nums;color:var(--sub);font-size:15px}
+.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.coach{padding:10px 22px 14px;margin-top:8px;border-top:1px solid var(--border)}
+.coach h3{font-size:20px;line-height:1.3;margin:14px 0 6px;max-width:65ch}
+.coach p{font-size:17.5px;line-height:1.7;margin:0;max-width:65ch}
+.hint{font-size:13px;color:var(--sub);padding:0 22px 16px}
+#toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;max-width:90%;box-shadow:0 4px 18px #0006;z-index:30}
+#toast[hidden]{display:none}
+.deeper{margin-top:8px;padding:0 22px 10px}
+.deeper h2{font-size:17px;margin:0 0 10px}
+#cards{display:flex;flex-wrap:wrap;gap:10px}
+#cards button{text-align:left;flex:1 1 220px;max-width:400px;padding:12px 16px}
+#cards small{display:block;font-size:13px;color:var(--sub)}
+#cards .soon{opacity:.75;border-style:dashed}
+footer{max-width:1300px;margin:0 auto;padding:16px 24px 28px;font-size:13px;color:var(--sub);border-top:1px solid var(--border)}
+#code{container:codep/inline-size;position:absolute;z-index:5;max-width:940px;--px:40px;background:var(--panel);border:2px dotted var(--code);border-radius:12px;padding:14px 16px 12px;box-shadow:0 10px 30px #0004,0 2px 8px #0002}
+#code[hidden]{display:none}
+#code .ptr{position:absolute;top:-9px;left:calc(var(--px) - 7px);width:14px;height:14px;background:var(--panel);border-left:2px dotted var(--code);border-top:2px dotted var(--code);transform:rotate(45deg)}
+#code .x{position:absolute;top:2px;right:2px;width:44px;height:44px;min-height:0;padding:0;font-size:26px;line-height:1;border:0;background:transparent;color:var(--sub)}
+#code h4{margin:0 0 10px;padding-right:40px;font-size:16px;line-height:1.3}
+@media(max-width:599px){#code{position:fixed;left:8px!important;right:8px;bottom:8px;top:auto!important;width:auto!important;max-width:none;max-height:70vh;overflow:auto}#code .ptr{display:none}}
+.cp{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@container codep (min-width:860px){.cp{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}.cp>:first-child{overflow-x:auto}
+.cp h5{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--sub)}
+.mono{font:15px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
+.ln{white-space:pre;padding:1px 8px;border-left:3px solid transparent;border-radius:0 4px 4px 0}
+.ln.hl{border-left-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.ln.dim{opacity:.45}
+.cm,.cr{color:var(--sub)}
+.tv>div,.hr{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;padding:1px 6px;border-radius:4px}
+.tv>div.nw,.hr .p.nw{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.hv{font:13.5px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:12px}
+.hr{white-space:normal}
+.p{border-radius:3px;padding:0 2px}
+.p.cl{opacity:.45}
+.p.sg{opacity:1;background:var(--accent);color:var(--accent-ink)}
+.bc{margin-top:6px;font-size:13px;color:var(--sub)}
+.none{color:var(--sub);font-size:15px;line-height:1.5;margin:2px 0;max-width:none}
+.note{margin:12px 0 0;font-size:13px;line-height:1.4;color:var(--sub);max-width:none}
+
+/* three box actions: one tag style + one colour each */
+.pv{display:inline-block;font:600 12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:1px 10px;border-radius:999px;white-space:nowrap}
+.v-look{background:var(--look);color:var(--accent-ink);border:1.5px solid var(--look)}
+.v-code{border:1.5px dotted var(--code);color:var(--code)}
+.v-wire{border:3px double var(--wire);color:var(--wire);padding:0 8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:12px 22px 0;font-size:13px;color:var(--sub)}
+.legend .lg{display:inline-flex;align-items:center;gap:2px;flex-wrap:wrap}
+.legend .pv{font-size:10.5px;padding:0 8px;margin-right:2px}
+.legend .v-wire{padding:0 6px}
+.tg{cursor:pointer}
+.tg:focus{outline:none}
+.tg .hit{fill:transparent;stroke:none}
+.tg:focus-visible .hit{stroke:var(--fg);stroke-width:2}
+.tg text{font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;pointer-events:none}
+.t-look .pill{fill:var(--look);stroke:var(--look);stroke-width:1.5}
+.t-look text{fill:var(--accent-ink)}
+.t-code .pill{fill:none;stroke:var(--code);stroke-width:1.6;stroke-dasharray:.1 3.2;stroke-linecap:round}
+.t-code text{fill:var(--code)}
+.t-wire .pill,.t-wire .pill2{fill:none;stroke:var(--wire);stroke-width:1}
+.t-wire text{fill:var(--wire)}
+.t-code:hover .pill,.t-code[aria-expanded="true"] .pill{fill:color-mix(in srgb,var(--code) 16%,transparent)}
+.t-wire:hover .pill{fill:color-mix(in srgb,var(--wire) 16%,transparent)}
+.tg.soon{cursor:default;opacity:.6}
+.tg.soon .pill{fill:none;stroke:var(--sub);stroke-width:1;stroke-dasharray:3 3;stroke-linecap:butt}
+.tg.soon text{fill:var(--sub)}
+.bx[data-look],.bx[data-soon]{cursor:pointer}
+.bx[data-look]:hover>rect{stroke:var(--look);stroke-width:2;stroke-dasharray:6 4}
+.keys{margin-left:auto;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;justify-content:flex-end}
+.chip{font-size:12.5px;line-height:1.4;padding:2px 10px;border:1px solid var(--border);border-radius:999px;background:var(--muted);color:var(--sub);white-space:nowrap}
+.bar{display:flex;align-items:center;gap:0 6px;flex-wrap:wrap;padding:0 22px 8px;font-size:14px;color:var(--sub)}
+.bar[hidden]{display:none}
+.ab{border:0;background:transparent;padding:0 2px;border-radius:999px}
+.ab:hover:not(:disabled){border:0}
+.ab:hover .pv{filter:brightness(1.12)}
+.ab .pv{font-size:13px;padding:2px 12px}
+.ab .v-wire{padding:1px 10px}
+/* on the wire level */
+.stage-head h2.wl{text-decoration:underline;text-decoration-color:var(--wire);text-decoration-thickness:2px;text-underline-offset:6px}
+#crumbs button.wc,#crumbs .wc[aria-current]{color:var(--wire)}
+.chip .wi{color:var(--wire);font-weight:700;margin-right:2px}
+.coach .side{font-size:13px;color:var(--sub);margin:10px 0 0;font-weight:700}
+.coach .side[hidden]{display:none}
+.coach .side+h3{margin-top:4px}
+.wv{display:flex;gap:20px;align-items:flex-start;padding:6px 4px}
+.wpic{flex:1;min-width:0;container-type:inline-size}
+.wruler{flex:0 0 196px;min-width:0}
+.outer{margin:0 auto;width:100%}
+.band{display:flex;align-items:stretch;gap:6px;padding:6px;border:1.5px solid var(--border);border-radius:8px;background:var(--panel)}
+.band.new{border-color:var(--accent)}
+.band>.in{flex:1;min-width:0;display:flex}
+.band>.in>.band{flex:1;min-width:0}
+.hd,.tr{flex:0 0 auto;background:var(--muted);border-radius:5px;padding:6px 8px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.hd b,.tr b{display:block;font-size:12px}
+.hd span{display:block}
+.new>.hd,.new>.tr{background:var(--accent);color:var(--accent-ink)}
+.fade{opacity:.25}
+.band.tls{border-style:dashed}
+.band.tls.ghost{border-color:color-mix(in srgb,var(--fg) 35%,transparent)}
+.band.tls.ghost>.hd{opacity:.35}
+.pay{flex-direction:column;align-items:center;justify-content:center;min-height:64px}
+.pay .pl{padding:6px 8px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;overflow-wrap:anywhere}
+.pay .pl span{display:block;color:var(--sub)}
+.pay.new{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.pay.new .pl span{color:inherit}
+.wpic.road .outer>.band{border-style:dashed;border-color:var(--accent)}
+.cpy{font:600 12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--wire);margin:0 0 4px 2px}
+.rl{display:flex;flex-direction:column;gap:4px}
+.rr{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;min-height:36px;border:1px solid var(--border);background:var(--panel);opacity:.6}
+.rr .no{font-weight:700;width:18px;text-align:center;font-variant-numeric:tabular-nums}
+.rr .nm{flex:1;min-width:0;font-size:14px}
+.rr.l56{border-style:dashed}
+.rr.lit{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;opacity:1}
+.sk{display:flex;flex-direction:column;gap:2px;padding:4px 0;font-size:12px;color:var(--sub);text-align:center}
+.sk .ln{display:flex;align-items:center;gap:6px}
+.sk .ln i{flex:1;border-top:4px solid var(--fg);opacity:.85}
+.sk .ln b{color:var(--fg);font-size:12px;white-space:nowrap}
+.sk.hot .ln i{border-color:var(--accent);opacity:1}
+.sk.hot .ln b{color:var(--accent)}
+.rcap{display:none}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:4px 16px;flex-wrap:wrap;padding:10px 16px 0;font-size:15px}
+.tot b{font-variant-numeric:tabular-nums}
+.tot .ex{font-size:13px;color:var(--sub)}
+.wcode .ln.sec{color:var(--sub);font-size:13px;font-weight:600;padding-top:4px}
+.wcode .ln.sec:first-child{padding-top:0}
+
+.dsh{stroke:var(--sub);stroke-width:1.2;stroke-dasharray:4 4;fill:none;opacity:.85}
+.dot{fill:var(--accent);stroke:var(--panel);stroke-width:2}
+.dot.warn{fill:var(--warn);stroke:var(--panel);stroke-width:2}
+svg .stl{opacity:.35}svg.stall path,svg.stall .dsh{opacity:.3}svg text.stallL{fill:var(--warn);font-weight:700}rect.warn{fill:color-mix(in srgb,var(--warn) 18%,var(--panel));stroke:var(--warn);stroke-width:2.5}
+.ecode .mono{overflow-x:auto}
+.ecode .ln{width:max-content;min-width:100%}
+.nw{white-space:nowrap}
+button.info{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;position:relative;width:44px;height:44px;min-height:0;padding:0;margin:-12px -12px -12px -8px;border:0;background:transparent;border-radius:50%}
+button.info .ic{display:block;width:20px;height:20px;border:1px solid var(--sub);border-radius:50%;background:var(--panel);color:var(--sub);font:italic 14px/18px Georgia,'Times New Roman',serif;text-align:center;pointer-events:none}
+button.info:hover .ic{background:var(--muted);color:var(--fg)}
+button.info[aria-expanded="true"] .ic{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+button.info:focus-visible{outline:none}
+button.info:focus-visible .ic{outline:3px solid var(--accent);outline-offset:2px}
+#note{position:absolute;z-index:6;width:360px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 14px;box-shadow:0 4px 14px #0003;font-size:15px;line-height:1.5}
+#note[hidden]{display:none}
+#note:focus{outline:none}
+#note .ptr{position:absolute;top:-7px;left:calc(var(--px,24px) - 6px);width:12px;height:12px;background:var(--panel);border-left:1px solid var(--border);border-top:1px solid var(--border);transform:rotate(45deg)}
+#note .x{position:absolute;top:0;right:0;width:44px;height:44px;min-height:0;padding:0;font-size:26px;line-height:1;border:0;background:transparent;color:var(--sub)}
+#note h4{margin:0 0 6px;padding-right:34px;font-size:15px;line-height:1.4;font-weight:700}
+#note p{margin:0 0 8px;font-size:15px;line-height:1.5;max-width:none}
+#note p:last-child{margin-bottom:0}
+#note p.mute{color:var(--sub)}
+@container (max-width:620px){
+.band{flex-direction:column}
+.band>.in{display:block}
+.hd span,.hd b{display:inline-block;margin-right:10px}
+}
+@media(max-width:699px){
+.wv{flex-direction:column;align-items:stretch;gap:12px;padding:6px 0}
+.wruler{flex:none;width:100%}
+.rl{flex-direction:row;gap:3px}
+.rr{flex:1 1 0;min-width:0;justify-content:center;padding:4px 0;min-height:48px}
+.rr .nm{display:none}
+.rr .no{width:auto;font-size:17px}
+.sk{flex:0 0 7px;flex-direction:row;justify-content:center;padding:0}
+.sk>span,.sk .ln b,.sk .ln i+b+i{display:none}
+.sk .ln{height:100%}
+.sk .ln i{border-top:0;border-left:5px solid var(--fg);height:100%;flex:none}
+.rcap{display:flex;gap:7px;margin-top:6px;font-size:12px;line-height:1.35;color:var(--sub);text-align:center}
+.rcap span:first-child{flex:3}.rcap span:last-child{flex:4}
+.tot{padding:10px 4px 0}
+.wcode .mono{overflow-x:auto;font-size:13px}
+}
+@media(max-width:800px){.legend,.bar{padding-left:14px;padding-right:14px}}
+/* layout: single topic, no rail */
+.layout{max-width:1300px;margin:0 auto;padding:20px 24px}
+#lcol{min-width:0}
+.keys{order:3}
+#chip{order:1}#count{order:2}
+/* say it aloud */
+.aloud{margin-top:16px;border:1px solid var(--border);border-radius:12px;background:var(--panel)}
+.aloud h2{margin:0;font-size:16px;line-height:1.3}
+#abtn{display:flex;align-items:center;gap:10px;width:100%;height:52px;min-height:52px;padding:0 18px;border:0;border-radius:12px;background:transparent;text-align:left;font-weight:700}
+#abtn:hover:not(:disabled){border:0;background:var(--muted)}
+#abtn svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#abtn>span:nth-of-type(1){flex:none;white-space:nowrap}
+#abtn .am{font-weight:400;font-size:14px;line-height:1.2;color:var(--sub);min-width:0}
+#abtn .car{flex:none;margin:0 4px 3px auto;width:8px;height:8px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg)}
+#abtn[aria-expanded="true"] .car{transform:rotate(-135deg);margin-bottom:-3px}
+#abody{padding:4px 22px 20px;border-top:1px solid var(--border)}
+.acard[hidden]{display:none}
+.atop{display:flex;align-items:center;gap:12px;margin-top:16px}
+.apill{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14px}
+.atop h3{margin:0;font-size:18px;font-weight:700;line-height:1.3;flex:1;min-width:0}
+.aidx{flex:none;font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+.aframe{margin:10px 0 0;font-size:14px;color:var(--sub)}
+.afeel{margin:4px 0 0;font-size:15px}
+.aq{margin:16px 0 0;font-size:20px;font-weight:600;line-height:1.35}
+.ains{margin:6px 0 12px;font-size:14px;color:var(--sub)}
+.apts{list-style:none;margin:14px 0 0;padding:0;counter-reset:pt}
+.apts[hidden]{display:none}
+.apts li{counter-increment:pt;display:flex;align-items:baseline;gap:16px;padding:10px 0;border-top:1px solid var(--border);font-size:17px;line-height:1.7}
+.apts li::before{content:counter(pt);flex:none;width:34px;text-align:center;font-size:30px;font-weight:700;line-height:1;color:var(--sub);font-variant-numeric:tabular-nums}
+.apts li>span{min-width:0;overflow-wrap:anywhere}
+.apts .sep{color:var(--sub)}
+.afoot{display:flex;margin-top:16px}
+.afoot.r{justify-content:flex-end}
+.afoot.l{justify-content:flex-start}
+@media(max-width:800px){
+header{padding:12px 16px}
+.layout{padding:14px 12px}
+.stage-head{padding:14px 14px 0}
+.nav{padding:10px 14px 4px}
+.coach{padding:8px 14px 12px}
+.coach p{font-size:17px}
+.hint,.deeper{padding-left:14px;padding-right:14px}
+#abody{padding:4px 14px 16px}
+#abtn{padding:0 14px}
+.apts li{gap:10px}
+.apts li::before{width:26px;font-size:26px}
+.bar{padding-left:14px;padding-right:14px}
+#diagram{padding-inline:4px}
+}
+/* wide: diagram left, sticky side column right */
+@media(min-width:1100px){
+.stage{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);align-items:start}
+#lcol{padding-bottom:14px}
+#sidecol{position:sticky;top:16px;border-left:1px solid var(--border);padding:14px 22px;max-height:calc(100vh - 32px);overflow-y:auto}
+#sidecol>*{padding-left:0;padding-right:0}
+#sidecol .keys{order:0;flex:0 0 100%;margin:0 0 2px;justify-content:flex-start}
+#count{order:1}#chip{order:2}
+#sidecol .nav{padding-top:0}
+#sidecol .coach{border-top:0;margin-top:4px;padding-top:0}
+#sidecol .deeper{margin-top:4px}
+#sidecol .hint{padding-bottom:0}
+}
+@media(prefers-reduced-motion:no-preference){.fade,.hd,.tr{transition:opacity .3s}.coach{animation:fade .2s ease-out}@keyframes fade{from{opacity:.6}to{opacity:1}}}
+</style>
+</head>
+<body>
+<header>
+<h1 id="h1"></h1>
+<div class="right">
+<div class="pills" role="group" aria-label="Stack"></div>
+<button id="theme" type="button" aria-label="Switch theme">Theme: auto</button>
+</div>
+</header>
+<div class="layout">
+<main>
+<nav id="crumbs" aria-label="Path"></nav>
+<section class="stage">
+<div id="lcol">
+<div class="stage-head"><h2 id="title"></h2><button id="up" type="button">Up one level</button></div>
+<div id="legend" class="legend" aria-label="What the tags on the boxes mean"><span class="lg"><span class="pv v-look">&#8600; Look inside</span>: go a level deeper</span><span class="lg"><span class="pv v-code">&#8249;/&#8250; Code</span>: how it's written</span><span class="lg"><span class="pv v-wire">&#8779; On the wire</span>: follow the bytes down through the layers</span></div>
+<div id="diagram"></div>
+</div>
+<aside id="sidecol" aria-label="Explanation">
+<div class="nav">
+<span class="keys"><span id="count" class="cnt" aria-live="off"></span><span id="chip" class="chip"></span></span>
+<button id="prev" type="button">&#8592; Previous</button>
+<button id="next" type="button" class="primary">Next &#8594;</button>
+</div>
+<div class="coach" aria-live="polite"><p class="side" id="side" hidden></p><h3 id="head"></h3><p id="body"></p></div>
+<div id="bar" class="bar" hidden><span>At this step:</span><span id="barbtns"></span></div>
+<section class="deeper" id="deeper" hidden><h2>Where to next?</h2><div id="cards"></div></section>
+<div class="hint">← → to step · ↑ at the top of the page or Esc to go up a level · i, c, w open a tag on the highlighted box</div>
+</aside>
+<div id="code" role="dialog" aria-label="Code" hidden><span class="ptr" aria-hidden="true"></span><button class="x" id="cx" type="button" aria-label="Close code view">&times;</button><div id="cbody"></div></div>
+<div id="note" role="dialog" aria-labelledby="ntitle" tabindex="-1" hidden><span class="ptr" aria-hidden="true"></span><button class="x" id="nx" type="button" aria-label="Close note">&times;</button><h4 id="ntitle"></h4><div id="nbody"></div></div>
+<div id="toast" role="status" hidden></div>
+</section>
+<section id="aloud" class="aloud" aria-label="Say it aloud" hidden>
+<h2><button id="abtn" type="button" aria-expanded="false" aria-controls="abody"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>Say it aloud</span><span class="am">two to master on this page</span><span class="car" aria-hidden="true"></span></button></h2>
+<div id="abody" hidden></div>
+</section>
+</main>
+</div>
+<footer id="foot"></footer>
+<script>
+{
+/* ===================== CONTENT · topic: example =====================
+   Everything specific to this topic: TOPIC meta, LEVELS, NOTES (ⓘ), CODE listings, SAY (say-it-aloud cards),
+   and the per-level scene (diagram) functions, registered as SCENES[levelId] = (w, step, ctx) => ({o, h, alt, stall}) or ({html}).
+   ===================================================================== */
+
+/* HOW TO BUILD A NEW EXPLAINER FROM THIS FILE
+   1. Copy this file to Explainers/<Topic>.html (never edit _template.html in place for a topic). Rename it.
+      Change <title> and the claude:search meta description in the head. Do not touch the CSS, the rules comment or the ENGINE.
+   2. Set TOPIC below:
+        id      short key, also the sessionStorage key for step positions      e.g. id:'web-app'
+        title   shown in the page header, the footer and the tab title          e.g. title:'How web apps work'
+        root    the LEVELS key the page opens on                                e.g. root:'overview'
+        stacks  the toggle pills, a list of {id,label,root}; root omitted = inactive ("Coming later")
+                                                                                e.g. stacks:[{id:'node',label:'Node.js',root:'overview'},{id:'java',label:'Java'}]
+                Every level needs stack:'<id>' (its stack). The active pill is the current level's stack; a live pill opens
+                that stack's root level. One stack = one complete walkthrough; levels are never shared across stacks.
+   3. For every level add a LEVELS entry. Fields (all read by the engine):
+        stack   REQUIRED, id of the stack the level belongs to                  e.g. stack:'node'
+        title   heading of the level                                            e.g. title:'Inside the library'
+        crumb   breadcrumb text (defaults to title)                             e.g. crumb:'Inside library'
+        parent  level id that "Up" and the breadcrumb return to; null at root   e.g. parent:'overview'
+        boxes   {boxId:{look:levelId|'soon', code:1, wire:levelId}}: which tags a box carries (see 5)
+        steps   array of [keys, headline, body]. keys = box id or array of box ids to highlight; they also decide
+                which tags appear in the "At this step" bar and answer the i / c / w keys. Use [] for none.
+                headline <= 8 words. body 2-3 sentences, second person, one running analogy for the whole topic.
+                Put [[i:noteKey]] at the end of a claim in body to place an (i) button that opens NOTES[noteKey].
+                                                                                e.g. [['lib'],'Headline here','Body here.[[i:why]]']
+        cards   REQUIRED, shown on the last step as "Where to next?": [[question, label, levelId|null]]
+                null = a dashed "soon" card                                     e.g. cards:[['What is inside?','Library','inside']]
+        flow    optional, free-form data for your own scene function (the engine ignores it)
+        overlay optional, legacy: Up always returns to the level you came from (the engine's back-trail), else to parent
+        accent  optional 'wire': amber On-the-wire styling (heading underline, crumb, chip)   e.g. accent:'wire'
+        side    optional (step)=>string, small label above the headline         e.g. side:s=>s<2?'Leaving':'Arriving'
+      Plus, per level:
+        SCENES[levelId] = (w, step, ctx) => ...   REQUIRED. w = drawing width in px (280-760), step = 0-based,
+          ctx = {codeOpen}. Return {o, h, alt, stall} for an SVG view: o = SVG markup string, h = height,
+          alt = text for screen readers, stall = true on a failure step. Or return {html} for an HTML view
+          (the nested-band wire view below). Helpers: box(x,y,w,h,title,sub,on,id,extra) with on = true | false | 'warn';
+          path(d,active); T(x,y,text,cssClass,anchor); grp(x,y,w,h,label); stepKeys(levelId,step).
+        CODE[levelId]   optional {aria, anchor:{frame:cssSelector, tag:cssSelector}, maxW, align:'start', sticky, render(step)=>html}.
+          sticky:true keeps the popover open on every step; otherwise it needs a step whose keys include the code box.
+        NOTES[key]      optional {t:title, p:[paragraphs, **bold** allowed], m:'muted closing line'}.
+        SAY[levelId]    optional [cardA, cardB]; each {label:'A'|'B', title, frame, feel, question, points:[3 x [3 chunks]]}.
+                        Levels with no SAY entry hide the Say it aloud section.
+   4. Tags on boxes (a box only gets a tag if it is in the level's boxes map AND drawn with an id):
+        look:'levelId'  blue pill, opens that level (key i)         look:'soon'  dashed pill, toast only
+        code:1          violet pill, opens CODE[thisLevel] anchored to the box (key c)
+        wire:'levelId'  amber pill, opens an accent level and sets Up to return here (key w)
+        Never mix their meanings. Amber is for On the wire only; red is for failure only.
+   5. Failure steps use the stall pattern (see sceneOverview, step 4): draw the culprit with on='warn' and a red
+      label (class 'stallL'); wrap everything it blocks in <g class="stl"> and label each "waiting"; return stall:true
+      and an alt sentence that states cause and effect.
+   6. Verify with Playwright at 1280 and 380 wide: every level and step, code popover, notes, wire level, Say it aloud A/B,
+      no console errors, no sideways scroll (scrollWidth <= innerWidth). Look at the screenshots and fix once. Do not edit the ENGINE.
+   ===================================================================== */
+
+const TOPIC={id:'example',title:'Example topic',root:'overview',stacks:[{id:'a',label:'Variant A',root:'overview'},{id:'b',label:'Variant B'}]};
+const SCENES={};
+
+const LEVELS={
+overview:{stack:'a',title:'Overview',crumb:'Overview',parent:null,boxes:{lib:{look:'inside',code:1},net:{wire:'layers'}},steps:[
+[['app'],'Step headline, eight words at most','Two or three sentences in second person, carrying the topic’s one running analogy. Example content. Replace the CONTENT section.'],
+[['lib'],'Second step headline, same shape','Two or three sentences in second person, carrying the topic’s one running analogy. Click Look inside to open the deeper level, or Code to see the listing.'],
+[['os','net'],'Third step headline, with a note','Two or three sentences in second person, carrying the topic’s one running analogy. A claim that needs backing gets an info note.[[i:example-note]] Click On the wire to follow the bytes.'],
+[['app'],'Failure step: show cause and effect','Two or three sentences in second person. The culprit is red and labelled, and everything it stalls is greyed and labelled, so the reader sees what is stuck and why.']
+],
+cards:[['What happens inside the library?','Inside the library','inside'],['How do the bytes travel?','On the wire','layers'],['Something not built yet?','Placeholder',null]]},
+inside:{stack:'a',title:'Inside the library',crumb:'Inside the library',parent:'overview',boxes:{},steps:[
+[['parser'],'Inner step one headline','Two or three sentences in second person, carrying the topic’s one running analogy. Placeholder text for the first inner box.'],
+[['writer'],'Inner step two headline','Two or three sentences in second person, carrying the topic’s one running analogy. Placeholder text for the second inner box.'],
+[['parser','writer'],'Inner step three headline','Two or three sentences in second person, carrying the topic’s one running analogy. Both boxes lit together.']
+],
+cards:[['Back to the overview','Overview','overview']]}
+};
+
+const NOTES={
+'example-note':{t:'Example note',p:[
+'A note backs up a claim or a comparison in the coaching text. It is not an action on a box.',
+'Paragraphs are plain text. **Bold** is allowed.'],
+m:'An optional muted closing line goes here.'}
+};
+
+/* ---------- say it aloud: SAY[levelId] = [cardA, cardB]; points = 3 points of 3 chunks ---------- */
+const SAY={
+overview:[
+{label:'A',title:'Sample card A',frame:'Answer first',feel:'Calm and even. Sample text.',question:'Sample question for card A?',points:[
+['Sample point one','sample chunk two','sample chunk three'],
+['Sample point two','sample chunk two','sample chunk three'],
+['Sample point three','sample chunk two','sample chunk three']]},
+{label:'B',title:'Sample card B',frame:'What → So what → Now what',feel:'Matter-of-fact. Sample text.',question:'Sample question for card B?',points:[
+['What: sample','sample chunk two','sample chunk three'],
+['So what: sample','sample chunk two','sample chunk three'],
+['Now what: sample','sample chunk two','sample chunk three']]}]
+};
+
+/* ---------- scenes ---------- */
+function sceneOverview(w,s){
+const keys=stepKeys('overview',s),on=k=>keys.includes(k),st=s===3;
+const H=76,Y=[8,112,216,320],c=w/2,bw=w-32;
+const R=[['App','calls send()','app'],['Library','builds the request','lib'],['OS','owns the socket','os'],['Network','carries the bytes','net']];
+const lab=['call','write','send'];
+const draw=i=>box(16,Y[i],bw,H,R[i][0],R[i][1],st?(i===0?'warn':false):on(R[i][2]),R[i][2]);
+let o='';
+for(let i=0;i<3;i++){o+=path(`M${c} ${Y[i]+H}V${Y[i+1]}`,s===i);o+=T(c+12,Y[i]+H+19,lab[i],'lbl')}
+if(st){
+o+=draw(0)+`<g class="stl">${draw(1)+draw(2)+draw(3)}</g>`;
+o+=T(w-28,Y[0]+22,'blocked','sm stallL','end');
+for(let i=1;i<4;i++)o+=T(w-28,Y[i]+22,'waiting','lbl','end');
+}else o+=[0,1,2,3].map(draw).join('');
+return {o,h:Y[3]+H+8,stall:st,alt:st?'The app is blocked, so the library, OS and network are all waiting on it.':`Step ${s+1} is at ${R[keys[0]==='os'?2:['app','lib'].indexOf(keys[0])][0]}.`};
+}
+function sceneInside(w,s){
+const keys=stepKeys('inside',s),on=k=>keys.includes(k);
+const H=76,Y=[8,112],c=w/2;
+let o=path(`M${c} ${Y[0]+H}V${Y[1]}`,s===2)+T(c+12,Y[0]+H+19,'tokens','lbl');
+o+=box(16,Y[0],w-32,H,'Parser','reads the input',on('parser'),'parser');
+o+=box(16,Y[1],w-32,H,'Writer','writes the output',on('writer'),'writer');
+return {o,h:Y[1]+H+8};
+}
+SCENES.overview=sceneOverview;
+SCENES.inside=sceneInside;
+
+const LSTEPS=[
+{l:3,h:'Inner view step one headline',b:'Two or three sentences in second person, carrying the topic’s one running analogy. Only the payload exists so far.',p:[],n:'pay'},
+{l:2,h:'Inner view step two headline',b:'Two or three sentences in second person, carrying the topic’s one running analogy. The first wrapper goes around the payload.',p:['tr'],n:'tr'},
+{l:1,h:'Inner view step three headline',b:'Two or three sentences in second person, carrying the topic’s one running analogy. The second wrapper goes around the first.',p:['tr','lk'],n:'lk'}];
+const LWRAP={tr:{name:'Transport header',size:8,f:['field one','field two']},lk:{name:'Link header',size:14,f:['field one','field two']}};
+const LLAYERS=[[3,'Application'],[2,'Transport'],[1,'Link']];
+LEVELS.layers={stack:'a',title:'On the wire',crumb:'≋ On the wire',parent:'overview',overlay:true,accent:'wire',boxes:{},side:s=>`Layer view, step ${s+1}`,steps:LSTEPS.map(t=>[[],t.h,t.b]),cards:[['Back to the overview','Overview','overview']]};
+function layersView(i){
+const st=LSTEPS[i],PAYB=20,total=PAYB+st.p.reduce((a,k)=>a+LWRAP[k].size,0);
+let h=`<div class="band pay${st.n==='pay'?' new':''}"><div class="pl"><code>Payload</code><span>${PAYB} bytes</span></div></div>`;
+for(const k of ['tr','lk']){
+if(!st.p.includes(k))continue;
+const d=LWRAP[k],nw=st.n===k?' new':'';
+h=`<div class="band${nw}"><div class="hd"><b>${esc(d.name+' · '+d.size+' bytes')}</b>${d.f.map(f=>`<span>${esc(f)}</span>`).join('')}</div><div class="in">${h}</div></div>`}
+const rows=LLAYERS.map(([n,nm])=>`<div class="rr${st.l===n?' lit':''}"${st.l===n?' aria-current="step"':''}><span class="no">${n}</span><span class="nm">${esc(nm)}</span></div>`).join('');
+return `<div class="wv"><div class="wpic" role="group" aria-label="${esc(`Step ${i+1} of ${LSTEPS.length}: ${st.h}. ${total} bytes.`)}"><div class="outer">${h}</div></div><div class="wruler"><div class="rl" role="group" aria-label="Layers, 3 at the top">${rows}</div></div></div><div class="tot"><span>Total: <b>${total} bytes</b></span><span class="ex">Example values</span></div>`;
+}
+SCENES.layers=(w,s,ctx)=>({html:layersView(s)});
+
+/* ---------- code listings: CODE[levelId] = {aria, anchor:{frame,tag}, maxW, align, sticky, render(step)} ---------- */
+const lineHtml=(l,cls)=>{const m=l.match(/^(.*?)(\s*\/\/.*)$/),c=m?m[1]:l,cm=m?m[2]:'';return `<div class="${cls}">${esc(c)}${cm?`<span class="cm">${esc(cm)}</span>`:''}</div>`};
+const LIBSRC=[
+'send(app, data)                  // step 1: the app calls the library',
+'req = buildRequest(data)         // step 2: the library prepares it',
+'req.addHeaders()',
+'os.write(socket, req)            // step 3: hand over to the OS',
+'wait(reply)                      // step 4: the app blocks here'];
+const LIBHL={0:[0],1:[1,2],2:[3],3:[4]};
+function libCode(s){
+const hl=LIBHL[s]||[];
+const rows=LIBSRC.map((l,i)=>lineHtml(l,`ln${hl.includes(i)?' hl':''}`)).join('');
+return `<div class="ecode"><h4>Example listing, step by step</h4><div class="mono">${rows}</div><p class="note">Placeholder code. Simplified, best-effort sketch.</p></div>`;
+}
+const CODE={
+overview:{aria:'Example listing, step by step',anchor:{frame:'.bx[data-box="lib"]>rect',tag:'.tg.t-code .pill'},maxW:760,sticky:true,render:libCode}
+};
+
+/* ===================== end CONTENT ===================== */
+
+/* ===================== ENGINE · identical in every explainer =====================
+   Navigation, steps, keyboard, tags (inside / code / wire), popovers, ⓘ notes, say-it-aloud,
+   legend, theme, layout. Change it in _template.html first, then copy this whole section into each explainer.
+   ENGINE CHANGE: stacks. Multiple live stacks (pills follow the level's stack) and a generic back-trail (Up / Esc / breadcrumb).
+   ================================================================================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const SOON='That deep dive is in the next build.';
+const stepKeys=(L,i)=>{const k=LEVELS[L].steps[i][0];return Array.isArray(k)?k:[k]};
+const stepHead=(L,i)=>LEVELS[L].steps[i][1];
+const stepBody=(L,i)=>LEVELS[L].steps[i][2];
+const boxesOf=L=>LEVELS[L].boxes||{};
+
+/* ---------- state ---------- */
+let current=TOPIC.root,steps={},codeOpen=false,trail=[],zoomAt=null;  /* ENGINE CHANGE: stacks · trail = levels this one was opened from, max 10 */
+const TRAIL_MAX=10;
+const SKEY=TOPIC.id+'-steps';
+try{steps=JSON.parse(sessionStorage.getItem(SKEY)||'{}')||{}}catch(e){steps={}}
+const save=()=>{try{sessionStorage.setItem(SKEY,JSON.stringify(steps))}catch(e){}};
+const n=()=>LEVELS[current].steps.length;
+const cur=()=>Math.min(n()-1,Math.max(0,steps[current]|0));
+const parentOf=id=>LEVELS[id].parent;
+/* ENGINE CHANGE: stacks */
+const upTarget=()=>trail.length?trail[trail.length-1]:parentOf(current);
+const stackOf=id=>TOPIC.stacks.find(x=>x.id===LEVELS[id].stack)||TOPIC.stacks[0];
+const pchain=id=>{const a=[];for(let g=0;id&&LEVELS[id]&&g<12;id=LEVELS[id].parent,g++)a.unshift(id);return a};
+
+/* ---------- svg helpers ---------- */
+const T=(x,y,s,c,anchor)=>`<text x="${x}" y="${y}"${c?` class="${c}"`:''}${anchor?` text-anchor="${anchor}"`:''}>${esc(s)}</text>`;
+/* ---------- tags & boxes: look inside / code / on the wire ---------- */
+const LAB={look:'↘ Look inside',code:'‹/› Code',wire:'≋ On the wire'},WHAT={look:'Look inside',code:'Code',wire:'On the wire'},KEY={look:'i',code:'c',wire:'w'};
+const tagW=a=>Math.ceil(LAB[a].length*6.6)+16;
+function tagSvg(a,x,y,bid,name,soon){
+const w=tagW(a),h=20;
+const lab=soon?`${WHAT[a]} ${name}, coming in the next build`:`${WHAT[a]}, ${name}`;
+const ttl=soon?'Coming in the next build':`${WHAT[a]} (press ${KEY[a]})`;
+const exp=a==='code'?` aria-expanded="${codeOpen}" aria-controls="code"`:'';
+let p=`<rect class="pill" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>`;
+if(a==='wire')p+=`<rect class="pill2" x="${x+2.5}" y="${y+2.5}" width="${w-5}" height="${h-5}" rx="7.5"/>`;
+return `<g class="tg t-${a}${soon?' soon':''}" role="button" tabindex="0" data-act="${a}" data-box="${bid}" aria-label="${esc(lab)}"${soon?' aria-disabled="true"':''}${exp}><title>${esc(ttl)}</title><rect class="hit" x="${x-3}" y="${y-12}" width="${w+6}" height="44" rx="8"/>${p}<text x="${x+w/2}" y="${y+14}" text-anchor="middle">${esc(LAB[a])}</text></g>`;
+}
+function tagsFor(x,y,w,h,id,name){
+const d=boxesOf(current)[id]||{},list=['look','code','wire'].filter(a=>d[a]);
+let o='',cx=x+w-10,row=0;
+for(let i=list.length-1;i>=0;i--){const a=list[i],tw=tagW(a);
+if(cx<x+w-10&&cx-tw<x+8){row++;cx=x+w-10}
+o+=tagSvg(a,cx-tw,y+h-28-row*24,id,name,a==='look'&&d.look==='soon');cx-=tw+6}
+return o;
+}
+function box(x,y,w,h,title,sub,on,id,extra){
+const b=`<rect class="${on?(typeof on==='string'?on:'on'):'frame'}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>`+T(x+12,y+22,title)+(sub?T(x+12,y+41,sub,'sm'):'')+(extra||'');
+if(!id)return b;
+const d=boxesOf(current)[id]||{};
+const att=d.look&&d.look!=='soon'?` data-look="${d.look}"`:(d.look==='soon'&&!d.wire&&!d.code?' data-soon="1"':'');
+return `<g class="bx" data-box="${id}"${att}>${b}${tagsFor(x,y,w,h,id,title)}</g>`;
+}
+function path(d,on,key){return `<path class="${on?'flow':'wire'}" d="${d}" marker-end="url(#${on?'ta':'tw'})"/>`}
+function grp(x,y,w,h,label){return `<rect class="grp" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>`+T(x+12,y+22,label,'lbl')}
+
+/* ---------- scene host ---------- */
+function drawScene(w){
+const s=cur(),sc=SCENES[current](w,s,{codeOpen});
+if(sc.html!=null)return sc.html;
+const defs=`<defs><marker id="tw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="var(--sub)"/></marker><marker id="ta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="var(--accent)" stroke-width="1.6"/></marker></defs>`;
+return `<svg class="scene${sc.stall?' stall':''}" viewBox="0 0 ${w} ${sc.h}" role="group" aria-label="${esc(LEVELS[current].title)}, step ${s+1} of ${n()}${sc.alt?'. '+esc(sc.alt):''}">${defs}${sc.o}</svg>`;
+}
+
+/* ---------- code popover (CODE[levelId] = {aria, anchor:{frame,tag}, maxW, align, sticky, render(step)}) ---------- */
+function codePanel(){
+const el=$('#code'),c=CODE[current];
+if(!codeOpen||!c){el.hidden=true;$('#cbody').innerHTML='';$('#lcol').style.minHeight='';return}
+el.hidden=false;el.setAttribute('aria-label',c.aria);
+$('#cbody').innerHTML=c.render(cur());
+}
+
+/* ---------- render ---------- */
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{t.hidden=true},3200)}
+function diagram(){
+const w=Math.max(280,Math.min(760,Math.floor($('#diagram').clientWidth-16)));
+const a=document.activeElement,f=a&&a.closest&&a.closest('.tg'),fk=f&&[f.dataset.act,f.dataset.box];
+$('#diagram').innerHTML=drawScene(w);
+if(fk){const t=$(`.tg[data-act="${fk[0]}"][data-box="${fk[1]}"]`);if(t)t.focus()}
+placeCode();
+}
+/* the code popover sits under its box, inside the LEFT column (the diagram column), never over the side column */
+function placeCode(){
+const el=$('#code');if(el.hidden||matchMedia('(max-width:599px)').matches)return;
+const c=CODE[current],stg=$('.stage'),st=stg.getBoundingClientRect(),lr=$('#lcol').getBoundingClientRect(),fr=$(c.anchor.frame),tg=$(c.anchor.tag);if(!fr||!tg)return;
+const b=fr.getBoundingClientRect(),t=tg.getBoundingClientRect(),ox=st.left+stg.clientLeft,oy=st.top+stg.clientTop,lw=lr.width,l0=lr.left-ox;
+const w=Math.min(c.maxW||940,lw-24),left=l0+(c.align==='start'?Math.min(16,(lw-w)/2):(lw-w)/2);
+el.style.width=w+'px';el.style.left=left+'px';el.style.top=(b.bottom-oy+14)+'px';
+const lc=$('#lcol');lc.style.minHeight='';lc.style.minHeight=Math.max(0,el.offsetTop+el.offsetHeight+14-(lr.top-st.top-stg.clientTop))+'px';
+el.style.setProperty('--px',Math.min(w-24,Math.max(24,t.left+t.width/2-ox-left))+'px');
+}
+function setCode(open,focus){
+if(open&&!CODE[current])return;
+if(open)closeNote();
+codeOpen=open;codePanel();placeCode();
+const t=$('.tg.t-code')||$('#diagram .ab[data-act="code"]');if(t){t.setAttribute('aria-expanded',String(open));if(!open&&focus)t.focus()}
+}
+
+/* ---------- info notes ---------- */
+let noteBtn=null;
+const rich=(t,tag)=>{const e=document.createElement(tag||'p');t.split(/\*\*(.+?)\*\*/).forEach((x,i)=>{if(!x)return;if(i%2){const b=document.createElement('strong');b.textContent=x;e.append(b)}else e.append(x)});return e};
+function infoBtn(key){const b=document.createElement('button');b.type='button';b.className='info';b.dataset.note=key;b.setAttribute('aria-label','More about this');b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','note');const i=document.createElement('span');i.className='ic';i.setAttribute('aria-hidden','true');i.textContent='i';b.append(i);return b}
+function renderCoach(el,text){
+const parts=text.split(/\[\[i:([\w-]+)\]\]/),f=document.createDocumentFragment();
+for(let i=0;i<parts.length;i+=2){const t=parts[i],key=parts[i+1];
+if(key===undefined||!NOTES[key]){f.append(t);continue}
+const k=t.lastIndexOf(' ')+1,sp=document.createElement('span');sp.className='nw';
+f.append(t.slice(0,k));sp.append(t.slice(k),infoBtn(key));f.append(sp)}
+el.replaceChildren(f);
+}
+function placeNote(){
+const el=$('#note');if(el.hidden||!noteBtn||!noteBtn.isConnected)return;
+const stg=$('.stage'),st=stg.getBoundingClientRect(),ic=noteBtn.firstChild.getBoundingClientRect(),ox=st.left+stg.clientLeft,oy=st.top+stg.clientTop,vw=document.documentElement.clientWidth;
+let w,left;
+if(matchMedia('(max-width:599px)').matches){w=vw-16;left=8-ox}
+else{w=Math.min(360,stg.clientWidth-16);left=Math.min(Math.max(8,ic.left+ic.width/2-ox-24),stg.clientWidth-w-8)}
+el.style.width=w+'px';el.style.left=left+'px';el.style.top=(ic.bottom-oy+10)+'px';
+el.style.setProperty('--px',Math.min(w-20,Math.max(20,ic.left+ic.width/2-ox-left))+'px');
+}
+function openNote(b){
+const d=NOTES[b.dataset.note];if(!d)return;
+if(codeOpen)setCode(false,false);
+if(noteBtn&&noteBtn!==b)noteBtn.setAttribute('aria-expanded','false');
+noteBtn=b;b.setAttribute('aria-expanded','true');
+$('#ntitle').textContent=d.t;
+$('#nbody').replaceChildren(...d.p.map(x=>rich(x)),...(d.m?[Object.assign(rich(d.m),{className:'mute'})]:[]));
+const el=$('#note');el.hidden=false;placeNote();
+const r=el.getBoundingClientRect();if(r.bottom>innerHeight-8)window.scrollBy(0,Math.min(r.bottom-innerHeight+16,r.top-8));
+el.focus({preventScroll:true});
+}
+function closeNote(focus){
+const el=$('#note');if(!el||el.hidden)return;
+el.hidden=true;const b=noteBtn;noteBtn=null;
+if(b){b.setAttribute('aria-expanded','false');if(focus&&b.isConnected)b.focus()}
+}
+
+/* ---------- say it aloud (SAY[levelId] = [cardA, cardB]) ---------- */
+let aloudOpen=false;
+function aloudCard(c,i,total){
+const el=document.createElement('article');el.className='acard';el.dataset.card=c.label;el.hidden=i!==0;
+const mk=(t,cls,txt)=>{const e=document.createElement(t);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const top=mk('div','atop');top.append(mk('span','apill',c.label),mk('h3',null,c.title),mk('span','aidx',`${i+1} of ${total}`));
+const fr=mk('p','aframe','Frame: '+c.frame);
+const fe=mk('p','afeel');fe.append(mk('strong',null,'Feel it'),': '+c.feel);
+const q=mk('p','aq',c.question),ins=mk('p','ains','Say it aloud first. Then open the chunks and say it again.');
+const btn=mk('button',null,'Show chunks');btn.type='button';btn.className='showc';btn.setAttribute('aria-expanded','false');
+const ol=mk('ol','apts');ol.id='apts-'+c.label;ol.hidden=true;btn.setAttribute('aria-controls',ol.id);
+c.points.forEach(pt=>{const li=mk('li'),sp=mk('span');pt.forEach((ch,k)=>{if(k)sp.append(mk('span','sep',' / '));sp.append(ch)});li.append(sp);ol.append(li)});
+btn.onclick=()=>{const o=btn.getAttribute('aria-expanded')!=='true';btn.setAttribute('aria-expanded',String(o));btn.textContent=o?'Hide chunks':'Show chunks';ol.hidden=!o};
+const foot=mk('div','afoot '+(i===0?'r':'l')),sw=mk('button',null,i===0?`Next: ${total>1?'B':''} ›`:'‹ Back: A');sw.type='button';sw.className='swc';
+sw.onclick=()=>{const cards=[...document.querySelectorAll('.acard')];cards.forEach((x,k)=>{x.hidden=k!==(1-i);if(k!==(1-i)){const b=x.querySelector('.showc'),l=x.querySelector('.apts');b.setAttribute('aria-expanded','false');b.textContent='Show chunks';l.hidden=true}});cards[1-i].querySelector('.swc').focus({preventScroll:true})};
+foot.append(sw);
+el.append(top,fr,fe,q,ins,btn,ol,foot);return el;
+}
+function renderAloud(){
+const d=SAY[current],sec=$('#aloud');sec.hidden=!d;
+if(!d){$('#abody').replaceChildren();return}
+$('#abody').replaceChildren(...d.map((c,i)=>aloudCard(c,i,d.length)));
+setAloud(aloudOpen,false);
+}
+function setAloud(o,scroll){
+aloudOpen=o;$('#abtn').setAttribute('aria-expanded',String(o));$('#abody').hidden=!o;
+if(o&&scroll){const r=$('#abtn').getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)$('#abtn').scrollIntoView({block:'nearest',behavior:reduce()?'auto':'smooth'})}
+}
+
+/* ---------- actions ---------- */
+const reduce=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+function available(){
+const out=[],seen={};
+for(const id of stepKeys(current,cur())){const d=boxesOf(current)[id];if(!d)continue;
+for(const act of ['look','code','wire']){if(!d[act]||(act==='look'&&d.look==='soon')||seen[act])continue;seen[act]=1;out.push({act,box:id})}}
+return out;
+}
+function bar(){
+const a=available();$('#bar').hidden=!a.length;
+$('#barbtns').replaceChildren(...a.map(({act,box})=>{const e=document.createElement('button');e.type='button';e.className='ab';e.dataset.act=act;e.dataset.box=box;e.title=`${WHAT[act]} (${KEY[act]})`;e.setAttribute('aria-keyshortcuts',KEY[act]);const p=document.createElement('span');p.className='pv v-'+act;p.textContent=LAB[act];e.append(p);return e}));
+}
+function chip(){$('#chip').innerHTML=(LEVELS[current].accent?'<span class="wi" aria-hidden="true">≋</span> ':'')+esc('← → steps: '+LEVELS[current].title)}
+function fire(act,box){
+const d=boxesOf(current)[box];if(!d||!d[act])return;
+if(act==='look'){if(d.look==='soon')toast(SOON);else lookInside(d.look,box)}
+else if(act==='code')setCode(!codeOpen,true);
+else if(act==='wire'){const t=d.wire;if(!LEVELS[t])return;steps[t]=0;save();openLevel(t)}
+}
+function lookInside(id,box){
+const fr=$(`.bx[data-box="${box}"]>rect`);
+if(fr){const a=$('#diagram').getBoundingClientRect(),b=fr.getBoundingClientRect();zoomAt=[b.left+b.width/2-a.left,b.top+b.height/2-a.top]}
+openLevel(id);
+}
+
+/* ---------- panels ---------- */
+function panel(){
+const s=cur(),L=LEVELS[current],c=CODE[current];
+if(codeOpen&&(!c||(!c.sticky&&!available().some(a=>a.act==='code'))))codeOpen=false;
+closeNote();
+codePanel();bar();chip();
+$('#side').hidden=!L.side;if(L.side)$('#side').textContent=L.side(s);
+$('#head').textContent=stepHead(current,s);renderCoach($('#body'),stepBody(current,s));
+$('#count').textContent=`${s+1} / ${n()}`;
+$('#prev').disabled=s===0;$('#next').disabled=s===n()-1;
+const last=s===n()-1;$('#deeper').hidden=!last;
+if(last){$('#cards').replaceChildren(...L.cards.map(([q,sub,go])=>{const b=document.createElement('button');b.type='button';if(!go)b.className='soon';b.dataset.go=go||'';const t=document.createTextNode(q);const sm=document.createElement('small');sm.textContent=go?sub:sub+' · soon';b.append(t,sm);return b}))}
+}
+function chrome(){
+const L=LEVELS[current];
+$('#title').textContent=L.title;$('#title').classList.toggle('wl',!!L.accent);document.title=TOPIC.title;
+$('#up').disabled=!upTarget();
+let chain;if(trail.length){const f=pchain(trail[0]);f.pop();chain=[...f,...trail,current].filter((x,i,a)=>a.indexOf(x)===i)}else chain=pchain(current);
+pills();$('#foot').textContent=TOPIC.title+' · '+stackOf(current).label;
+$('#crumbs').replaceChildren(...(()=>{const a=[];chain.forEach((id,i)=>{const b=document.createElement('button');b.type='button';b.textContent=LEVELS[id].crumb||LEVELS[id].title;b.dataset.go=id;if(LEVELS[id].accent)b.className='wc';if(id===current)b.setAttribute('aria-current','page');a.push(b);if(i<chain.length-1){const sp=document.createElement('span');sp.textContent='›';sp.setAttribute('aria-hidden','true');a.push(sp)}});return a})());
+}
+/* ENGINE CHANGE: stacks */
+function pills(){
+const cs=stackOf(current).id;
+$('.pills').innerHTML=TOPIC.stacks.map(s=>s.root?`<button type="button" data-stack="${esc(s.id)}" aria-pressed="${s.id===cs}">${esc(s.label)}</button>`:`<button type="button" data-stack="${esc(s.id)}" aria-disabled="true" aria-pressed="false" title="Coming later">${esc(s.label)}</button>`).join('');
+}
+function render(){chrome();panel();diagram();renderAloud()}
+function go(id){if(!LEVELS[id])return;if(location.hash==='#'+id)route();else location.hash=id}
+/* forward navigation from the current level: remember where we came from (back-trail); going back to a level already on the trail (or to an ancestor) shortens it instead */
+/* ENGINE CHANGE: stacks */
+function openLevel(id){
+if(!LEVELS[id]||id===current)return;
+const k=trail.indexOf(id);
+if(k>=0)trail.length=k;
+else if(pchain(current).includes(id))trail=[];
+else{trail.push(current);if(trail.length>TRAIL_MAX)trail.shift()}
+go(id);
+}
+function resetGo(id){trail=[];closeNote();go(id)}
+function route(){const id=location.hash.slice(1);current=LEVELS[id]?id:TOPIC.root;trail=trail.filter(x=>LEVELS[x]);const ti=trail.indexOf(current);if(ti>=0)trail.length=ti;codeOpen=false;aloudOpen=false;closeNote();
+render();
+const z=zoomAt;zoomAt=null;
+if(z&&!reduce()){const d=$('#diagram');d.style.transformOrigin=`${z[0]}px ${z[1]}px`;d.animate([{transform:'scale(.35)',opacity:0},{transform:'none',opacity:1}],{duration:250,easing:'ease-out'})}
+}
+function move(d){closeNote();const s=Math.min(n()-1,Math.max(0,cur()+d));steps[current]=s;save();panel();diagram()}
+function up(){const p=upTarget();if(!p)return;if(trail.length)trail.pop();go(p)}
+
+/* ---------- wiring ---------- */
+$('#h1').textContent=TOPIC.title;
+$('.pills').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.getAttribute('aria-disabled')==='true'){toast('Coming later.');return}const st=TOPIC.stacks.find(x=>x.id===b.dataset.stack);if(st&&st.root)resetGo(st.root)});
+$('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);$('#up').onclick=up;
+$('#cx').onclick=()=>setCode(false,true);
+$('#abtn').onclick=()=>setAloud(!aloudOpen,true);
+document.addEventListener('click',e=>{
+const inf=e.target.closest('.info');
+if(inf){if(noteBtn===inf)closeNote(true);else openNote(inf);return}
+if(e.target.closest('#nx')){closeNote(true);return}
+if(!$('#note').hidden&&!e.target.closest('#note'))closeNote();
+const tg=e.target.closest('.tg')||e.target.closest('.ab');
+if(tg){fire(tg.dataset.act,tg.dataset.box);return}
+if(codeOpen&&!e.target.closest('#code')){setCode(false,!e.target.closest('button,a,input,select,textarea,[tabindex],[data-go]'));}
+const g=e.target.closest('[data-go]');if(g){if(g.dataset.go){if(g.closest('#crumbs'))resetGo(g.dataset.go);else openLevel(g.dataset.go)}else toast(SOON);return}
+const bx=e.target.closest('.bx');if(bx){if(bx.dataset.look)fire('look',bx.dataset.box);else if(bx.dataset.soon)toast(SOON)}
+});
+document.addEventListener('keydown',e=>{
+if(e.altKey||e.ctrlKey||e.metaKey)return;
+const tg=e.target.closest&&e.target.closest('.tg');
+if(tg&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!e.repeat)fire(tg.dataset.act,tg.dataset.box);return}
+const k=e.key,t=e.target,typing=t&&t.closest&&t.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
+if(k==='Escape'&&!$('#note').hidden){e.preventDefault();closeNote(true);return}
+const lk=k.length===1?k.toLowerCase():k;
+if(!e.shiftKey&&(lk==='i'||lk==='c'||lk==='w')){
+if(typing||e.repeat)return;
+const act={i:'look',c:'code',w:'wire'}[lk],a=available().find(x=>x.act===act);
+if(a)fire(a.act,a.box);
+return}
+if(e.repeat&&(k==='ArrowLeft'||k==='ArrowRight'||k==='ArrowUp'||k==='Escape')){if(k==='ArrowLeft'||k==='ArrowRight')e.preventDefault();return}
+if(k==='ArrowRight'){e.preventDefault();move(1)}
+else if(k==='ArrowLeft'){e.preventDefault();move(-1)}
+else if(k==='ArrowUp'){if(window.scrollY<=2&&!typing){e.preventDefault();if(codeOpen)setCode(false,true);else up()}}
+else if(k==='Escape'){if(codeOpen){e.preventDefault();setCode(false,true)}else up()}
+});
+const THEMES=['auto','light','dark'];let ti=0;
+try{const t=localStorage.getItem('explainer-theme');if(THEMES.includes(t))ti=THEMES.indexOf(t)}catch(e){}
+const applyTheme=()=>{const t=THEMES[ti];if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.dataset.theme=t;$('#theme').textContent='Theme: '+t};
+$('#theme').onclick=()=>{ti=(ti+1)%3;try{localStorage.setItem('explainer-theme',THEMES[ti])}catch(e){}applyTheme()};
+applyTheme();
+window.addEventListener('hashchange',route);
+window.addEventListener('resize',()=>{placeCode();placeNote()});
+window.addEventListener('scroll',placeNote,{passive:true});
+$('#sidecol').addEventListener('scroll',placeNote,{passive:true});
+const diagramObserver=new ResizeObserver(()=>diagram());
+diagramObserver.observe($('#diagram'));
+route();
+/* ===================== end ENGINE ===================== */
+
+}
+</script>
+</body>
+</html>
